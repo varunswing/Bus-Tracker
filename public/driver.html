@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Driver Dashboard — LNCT Bus Tracker</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="/styles/main.css">
+<style>
+    #driver-map { height: 340px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+    .toggle-big {
+        font-size: 1.05rem; padding: 1rem 1.25rem;
+    }
+    .big-status {
+        font-size: 2rem; font-weight: 700; letter-spacing: -0.02em;
+    }
+</style>
+</head>
+<body>
+
+<div id="navbar"></div>
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/pwa.js"></script>
+<script src="/js/auth-guard.js" data-roles="driver,admin"></script>
+
+<main class="container" style="padding: 1.5rem 1.25rem 4rem;">
+    <div class="justify-between mb-2">
+        <div>
+            <h1 style="margin:0;">Driver Dashboard</h1>
+            <p class="text-muted" id="driver-subtitle">Manage your trips and broadcast your bus location.</p>
+        </div>
+        <a href="/map.html" class="btn btn-outline"><i class="fa-solid fa-map-location-dot"></i> Open public map</a>
+    </div>
+
+    <div id="no-bus-alert" class="alert alert-warning" style="display:none;">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>No bus is assigned to you yet. Please ask the transport office admin to assign one. Until then, you cannot broadcast location.</span>
+    </div>
+
+    <div class="grid grid-2">
+        <div class="card">
+            <div class="card-header">
+                <h2>My Bus</h2>
+                <span id="trip-status" class="status-pill status-idle"><span class="dot"></span>idle</span>
+            </div>
+            <div id="my-bus-details">
+                <div class="text-muted"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</div>
+            </div>
+        </div>
+
+        <div class="card broadcast-card">
+            <div>
+                <div class="justify-between">
+                    <h2 style="margin:0;">Live Broadcast</h2>
+                    <span id="broadcast-indicator" class="chip"><i class="fa-solid fa-satellite-dish"></i> Off</span>
+                </div>
+                <p class="text-muted text-small" style="margin:.5rem 0 0;">
+                    When on, your phone's GPS is pushed to every student's map in real time.
+                    Keep this tab open and your screen on while driving.
+                </p>
+            </div>
+            <div style="display:flex; gap:.5rem; flex-wrap: wrap;">
+                <button id="start-trip-btn" class="btn btn-success toggle-big" disabled>
+                    <i class="fa-solid fa-play"></i> Start Trip &amp; Broadcast
+                </button>
+                <button id="pause-btn" class="btn btn-warning" disabled>
+                    <i class="fa-solid fa-pause"></i> Pause
+                </button>
+                <button id="end-trip-btn" class="btn btn-danger" disabled>
+                    <i class="fa-solid fa-stop"></i> End Trip
+                </button>
+            </div>
+            <dl class="kv">
+                <dt>Pings sent</dt>              <dd id="ping-count">0</dd>
+                <dt>Last coordinate</dt>         <dd class="coord-mono" id="last-coord">—</dd>
+                <dt>Speed</dt>                   <dd id="last-speed">—</dd>
+                <dt>Trip started</dt>            <dd id="trip-start">—</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header">
+            <h2>Your Position</h2>
+            <span class="text-muted text-small">Latest GPS fix from this device</span>
+        </div>
+        <div id="driver-map"></div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header">
+            <h2>Trip History</h2>
+            <button class="btn btn-ghost btn-sm" id="refresh-history"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Started</th><th>Ended</th><th>Route</th><th>Direction</th><th>Status</th></tr>
+                </thead>
+                <tbody id="trip-history-body">
+                    <tr><td colspan="5" class="text-muted" style="text-align:center; padding: 1rem;">—</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"
+        integrity="sha384-2huaZvOR9iDzHqslqwpR87isEmrfxqyWOF7hr7BY6KG0+hVKLoEXMPUJw3ynWuhO" crossorigin="anonymous"></script>
+<script>
+    UI.renderNavbar(location.pathname);
+
+    let myBus = null;
+    let activeTripId = null;
+    let watchId = null;
+    let pingCount = 0;
+    let broadcastSocket = null;
+
+    const map = L.map('driver-map', { zoomControl: true }).setView([23.307, 77.402], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '© OpenStreetMap',
+    }).addTo(map);
+    let driverMarker = null;
+
+    function setDriverMarker(lat, lng, color = '#22c55e') {
+        if (!driverMarker) {
+            driverMarker = L.marker([lat, lng], {
+                icon: L.divIcon({
+                    className: '',
+                    html: `<div class="bus-marker on_trip" style="background:${color};"><i class="fa-solid fa-bus"></i></div>`,
+                    iconSize: [38, 38], iconAnchor: [19, 19],
+                }),
+            }).addTo(map);
+        } else {
+            driverMarker.setLatLng([lat, lng]);
+        }
+        map.flyTo([lat, lng], Math.max(map.getZoom(), 14), { duration: .4 });
+    }
+
+    async function loadAssignment() {
+        try {
+            const { bus } = await API.buses.myAssigned();
+            myBus = bus;
+            const details = document.getElementById('my-bus-details');
+
+            if (!bus) {
+                document.getElementById('no-bus-alert').style.display = 'flex';
+                details.innerHTML = '<div class="text-muted">No bus assigned.</div>';
+                return;
+            }
+
+            document.getElementById('driver-subtitle').textContent = `Signed in as ${API.session.getUser().name} · Assigned to ${bus.number}`;
+
+            details.innerHTML = `
+                <dl class="kv">
+                    <dt>Bus number</dt>      <dd>${UI.escapeHtml(bus.number)}</dd>
+                    <dt>Registration</dt>    <dd>${UI.escapeHtml(bus.registration_no)}</dd>
+                    <dt>Model</dt>           <dd>${UI.escapeHtml(bus.model || '—')}</dd>
+                    <dt>Capacity</dt>        <dd>${bus.capacity} seats</dd>
+                    <dt>Route</dt>           <dd>${bus.route ? UI.escapeHtml(bus.route.code + ' — ' + bus.route.name) : '—'}</dd>
+                    <dt>Current status</dt>  <dd>${UI.statusPill(bus.status || 'idle')}</dd>
+                </dl>
+            `;
+            document.getElementById('trip-status').outerHTML = `
+                <span id="trip-status" class="status-pill status-${bus.status || 'idle'}"><span class="dot"></span>${(bus.status||'idle').replace('_',' ')}</span>`;
+
+            // If bus is already on_trip (e.g. browser reload), pick up an active trip if any.
+            const { trips } = await API.trips.active();
+            const mine = trips.find((t) => t.bus_id === bus.id && t.driver_id === API.session.getUser().id);
+            if (mine) {
+                activeTripId = mine.id;
+                document.getElementById('trip-start').textContent = new Date(mine.started_at + 'Z').toLocaleString();
+                startBroadcast({ resumed: true });
+            }
+            document.getElementById('start-trip-btn').disabled = false;
+
+            loadHistory();
+        } catch (err) {
+            console.error(err);
+            UI.showToast('Could not load bus assignment.');
+        }
+    }
+
+    async function loadHistory() {
+        if (!myBus) return;
+        try {
+            const { trips } = await API.trips.byBus(myBus.id);
+            const tbody = document.getElementById('trip-history-body');
+            if (!trips.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-muted" style="text-align:center; padding: 1rem;">No trips yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = trips.map((t) => `
+                <tr>
+                    <td>${new Date(t.started_at + 'Z').toLocaleString()}</td>
+                    <td>${t.ended_at ? new Date(t.ended_at + 'Z').toLocaleString() : '—'}</td>
+                    <td>${UI.escapeHtml(t.route_id ? `Route #${t.route_id}` : '—')}</td>
+                    <td>${t.direction || '—'}</td>
+                    <td>${UI.statusPill(t.status === 'active' ? 'on_trip' : (t.status === 'completed' ? 'offline' : 'maintenance'))}</td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    async function startTrip() {
+        if (!myBus) return;
+        try {
+            const { trip } = await API.trips.start({ bus_id: myBus.id, route_id: myBus.route_id || undefined });
+            activeTripId = trip.id;
+            document.getElementById('trip-start').textContent = new Date(trip.started_at + 'Z').toLocaleString();
+            startBroadcast();
+            UI.showToast('Trip started. Broadcasting location…');
+            document.getElementById('trip-status').outerHTML = UI.statusPill('on_trip').replace('status-pill', 'status-pill" id="trip-status');
+            loadHistory();
+        } catch (err) {
+            UI.showToast(err.message);
+        }
+    }
+
+    async function endTrip() {
+        if (!activeTripId) return;
+        stopBroadcast();
+        try {
+            await API.trips.end(activeTripId, {});
+            UI.showToast('Trip ended.');
+            activeTripId = null;
+            document.getElementById('trip-start').textContent = '—';
+            loadAssignment();
+        } catch (err) {
+            UI.showToast(err.message);
+        }
+    }
+
+    function startBroadcast({ resumed = false } = {}) {
+        if (!navigator.geolocation) {
+            UI.showToast('Geolocation is not supported on this device.');
+            return;
+        }
+        if (!broadcastSocket) {
+            broadcastSocket = io({ auth: { token: API.session.getToken() }, transports: ['websocket', 'polling'] });
+            broadcastSocket.on('connect', () => console.log('[driver socket] connected'));
+        }
+
+        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+        watchId = navigator.geolocation.watchPosition(
+            (pos) => {
+                const { latitude, longitude, speed, heading, accuracy } = pos.coords;
+                const speedKmh = speed != null ? (speed * 3.6) : null;
+
+                const payload = {
+                    bus_id: myBus.id,
+                    lat: latitude, lng: longitude,
+                    speed_kmh: speedKmh, heading: heading ?? null, accuracy_m: accuracy ?? null,
+                };
+
+                // Emit over socket for low latency; also POST so it's persisted even if socket briefly disconnected.
+                if (broadcastSocket && broadcastSocket.connected) {
+                    broadcastSocket.emit('driver:ping', payload);
+                }
+                API.locations.ping(payload).catch(() => {});
+
+                pingCount++;
+                document.getElementById('ping-count').textContent = pingCount;
+                document.getElementById('last-coord').textContent = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+                document.getElementById('last-speed').textContent = speedKmh != null ? `${Math.round(speedKmh)} km/h` : '—';
+                setDriverMarker(latitude, longitude, myBus.color || '#22c55e');
+            },
+            (err) => {
+                console.error('geolocation error', err);
+                UI.showToast('Could not get GPS fix: ' + err.message);
+            },
+            { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
+        );
+
+        document.getElementById('start-trip-btn').disabled = true;
+        document.getElementById('pause-btn').disabled = false;
+        document.getElementById('end-trip-btn').disabled = false;
+        document.getElementById('broadcast-indicator').innerHTML = '<span class="broadcast-dot"></span> Broadcasting';
+        if (!resumed) UI.showToast('Broadcasting location to all students.');
+    }
+
+    function stopBroadcast() {
+        if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+        document.getElementById('start-trip-btn').disabled = false;
+        document.getElementById('pause-btn').disabled = true;
+        document.getElementById('end-trip-btn').disabled = true;
+        document.getElementById('broadcast-indicator').innerHTML = '<i class="fa-solid fa-satellite-dish"></i> Off';
+    }
+
+    document.getElementById('start-trip-btn').addEventListener('click', startTrip);
+    document.getElementById('end-trip-btn').addEventListener('click', endTrip);
+    document.getElementById('pause-btn').addEventListener('click', () => {
+        if (watchId !== null) { stopBroadcast(); UI.showToast('Broadcast paused.'); }
+        else { startBroadcast(); UI.showToast('Broadcast resumed.'); }
+    });
+    document.getElementById('refresh-history').addEventListener('click', loadHistory);
+
+    loadAssignment();
+</script>
+</body>
+</html>

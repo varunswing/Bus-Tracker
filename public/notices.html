@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Notices — LNCT Bus Tracker</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="/styles/main.css">
+</head>
+<body>
+
+<div id="navbar"></div>
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/pwa.js"></script>
+<script src="/js/auth-guard.js" data-roles="student,driver,admin"></script>
+
+<main class="container-narrow" style="padding: 2rem 1.25rem 4rem;">
+    <h1 style="margin-bottom:.25rem;"><i class="fa-solid fa-bullhorn"></i> Notices</h1>
+    <p class="text-muted">Official updates from the LNCT transport office.</p>
+
+    <div id="notice-list" class="mt-2">
+        <div class="text-muted"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</div>
+    </div>
+</main>
+
+<script>
+    UI.renderNavbar(location.pathname);
+
+    async function load() {
+        try {
+            const { notices } = await API.notices.list();
+            const el = document.getElementById('notice-list');
+            if (!notices.length) {
+                el.innerHTML = '<div class="card text-center text-muted" style="padding: 2rem;"><i class="fa-solid fa-inbox" style="font-size: 2rem; color: var(--line-strong);"></i><div style="margin-top:.5rem;">No notices right now. Enjoy the calm.</div></div>';
+                return;
+            }
+            el.innerHTML = notices.map((n) => `
+                <div class="notice notice-${n.severity}">
+                    <i class="fa-solid ${n.severity === 'urgent' ? 'fa-triangle-exclamation' : n.severity === 'warning' ? 'fa-circle-exclamation' : 'fa-bullhorn'}"></i>
+                    <div>
+                        <strong>${UI.escapeHtml(n.title)}</strong>
+                        <div>${UI.escapeHtml(n.body)}</div>
+                        <div class="text-small text-muted" style="margin-top:.35rem;">
+                            ${UI.timeAgo(n.created_at)}
+                            ${n.author_name ? ' · ' + UI.escapeHtml(n.author_name) : ''}
+                            ${n.audience !== 'all' ? ' · Audience: ' + n.audience : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        } catch (err) {
+            UI.showToast('Could not load notices: ' + err.message);
+        }
+    }
+
+    load();
+    setInterval(load, 60_000);
+</script>
+</body>
+</html>

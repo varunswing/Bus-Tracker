@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Routes — LNCT Bus Tracker</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="/styles/main.css">
+<style>
+    .route-card { cursor: pointer; transition: transform .1s ease, box-shadow .15s ease; }
+    .route-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .route-detail-map { height: 320px; border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden; margin-bottom: 1rem; }
+    .stop-list {
+        list-style: none; padding: 0; margin: 0; border-left: 2px dashed var(--line-strong); padding-left: 1.25rem; margin-left: .5rem;
+    }
+    .stop-list li { position: relative; padding: .5rem 0; }
+    .stop-list li::before {
+        content: ''; position: absolute; left: -1.45rem; top: 1.1rem;
+        width: 10px; height: 10px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px white;
+    }
+</style>
+</head>
+<body>
+
+<div id="navbar"></div>
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/pwa.js"></script>
+<script src="/js/auth-guard.js" data-roles="student,driver,admin"></script>
+
+<main class="container" style="padding: 1.5rem 1.25rem 4rem;">
+    <h1 style="margin-bottom:.25rem;"><i class="fa-solid fa-route"></i> Campus Bus Routes</h1>
+    <p class="text-muted">Explore every LNCT Bhopal route, stops, distance, and typical duration.</p>
+
+    <div id="route-grid" class="grid grid-3 mt-2">
+        <div class="text-muted"><i class="fa-solid fa-spinner fa-spin"></i> Loading routes…</div>
+    </div>
+
+    <!-- Detail panel, populated on click -->
+    <section id="route-detail" class="card mt-3" style="display:none;">
+        <div class="card-header">
+            <div>
+                <h2 id="rd-title"></h2>
+                <div class="text-muted" id="rd-path"></div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('route-detail').style.display='none'"><i class="fa-solid fa-xmark"></i> Close</button>
+        </div>
+        <div id="rd-map" class="route-detail-map"></div>
+
+        <div class="grid grid-3 mb-2">
+            <div><span class="text-muted text-small">Distance</span><div><strong id="rd-dist">—</strong></div></div>
+            <div><span class="text-muted text-small">Duration</span><div><strong id="rd-duration">—</strong></div></div>
+            <div><span class="text-muted text-small">Buses on this route</span><div><strong id="rd-buses">—</strong></div></div>
+        </div>
+
+        <h3>Stops</h3>
+        <ul class="stop-list" id="rd-stops"></ul>
+    </section>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+    UI.renderNavbar(location.pathname);
+
+    let detailMap;
+    function showDetail(id) {
+        API.routes.get(id).then(({ route, buses }) => {
+            document.getElementById('rd-title').textContent = (route.code ? route.code + ' — ' : '') + route.name;
+            document.getElementById('rd-path').textContent  = `${route.start_point} → ${route.end_point}`;
+            document.getElementById('rd-dist').textContent  = route.distance_km ? route.distance_km + ' km' : '—';
+            document.getElementById('rd-duration').textContent = route.duration_min ? route.duration_min + ' min' : '—';
+            document.getElementById('rd-buses').textContent  = buses.length
+                ? `${buses.length} (${buses.filter((b) => b.status === 'on_trip').length} on trip)`
+                : 'None assigned';
+
+            document.getElementById('rd-stops').innerHTML = (route.stops || []).map((s) => `
+                <li>
+                    <strong>${UI.escapeHtml(s.name)}</strong>
+                    ${s.eta_min != null ? `<span class="text-small text-muted"> · ETA ${s.eta_min} min from start</span>` : ''}
+                </li>
+            `).join('');
+
+            document.getElementById('route-detail').style.display = '';
+            setTimeout(() => {
+                if (!detailMap) {
+                    detailMap = L.map('rd-map').setView([23.307, 77.402], 12);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(detailMap);
+                } else {
+                    detailMap.eachLayer((l) => { if (!(l instanceof L.TileLayer)) detailMap.removeLayer(l); });
+                }
+                const pts = (route.stops || []).filter((s) => s.lat != null).map((s) => [s.lat, s.lng]);
+                if (pts.length >= 2) {
+                    L.polyline(pts, { color: route.color || '#2563eb', weight: 5, opacity: .85 }).addTo(detailMap);
+                    pts.forEach(([lat, lng], i) => {
+                        const stop = route.stops[i];
+                        L.circleMarker([lat, lng], { radius: 7, color: route.color, weight: 3, fillColor: '#fff', fillOpacity: 1 })
+                            .bindTooltip(stop.name, { permanent: false, direction: 'top' })
+                            .addTo(detailMap);
+                    });
+                    detailMap.fitBounds(pts, { padding: [30, 30] });
+                }
+                detailMap.invalidateSize();
+            }, 0);
+
+            document.getElementById('route-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            history.replaceState(null, '', `?id=${id}`);
+        }).catch((err) => UI.showToast(err.message));
+    }
+
+    async function load() {
+        const { routes } = await API.routes.list();
+        const grid = document.getElementById('route-grid');
+        if (!routes.length) { grid.innerHTML = '<div class="text-muted">No routes defined yet.</div>'; return; }
+        grid.innerHTML = routes.map((r) => `
+            <div class="card route-card" data-route-id="${r.id}">
+                <div style="display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem;">
+                    <span class="bus-dot" style="background:${r.color};"></span>
+                    <strong>${UI.escapeHtml(r.code || '')}</strong>
+                    <span class="text-muted">· ${UI.escapeHtml((r.stops || []).length + '')} stops</span>
+                </div>
+                <h3 style="margin-bottom:.25rem;">${UI.escapeHtml(r.name)}</h3>
+                <div class="text-muted text-small">${UI.escapeHtml(r.start_point)} → ${UI.escapeHtml(r.end_point)}</div>
+                <div class="mt-1 text-small">
+                    <span class="chip"><i class="fa-solid fa-road"></i> ${r.distance_km || '—'} km</span>
+                    <span class="chip"><i class="fa-solid fa-clock"></i> ${r.duration_min || '—'} min</span>
+                </div>
+            </div>
+        `).join('');
+
+        grid.querySelectorAll('.route-card').forEach((c) => c.addEventListener('click', () => showDetail(parseInt(c.dataset.routeId, 10))));
+
+        // Auto-open if ?id= is set.
+        const params = new URLSearchParams(location.search);
+        const id = params.get('id');
+        if (id) showDetail(parseInt(id, 10));
+    }
+
+    load();
+</script>
+</body>
+</html>

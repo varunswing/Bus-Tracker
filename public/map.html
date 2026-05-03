@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Live Map — LNCT Bus Tracker</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="/styles/main.css">
+<style>
+    body { background: white; }
+    .sidebar-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding-bottom: .5rem; border-bottom: 1px solid var(--line); margin-bottom: .85rem;
+    }
+    .live-badge {
+        display: inline-flex; align-items: center; gap: .35rem;
+        padding: .2rem .55rem; border-radius: 999px;
+        background: #dcfce7; color: #166534; font-size: .72rem; font-weight: 600;
+    }
+    .live-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; animation: pulse 1.5s infinite; }
+</style>
+</head>
+<body>
+
+<div id="navbar"></div>
+
+<div class="map-layout">
+
+    <aside class="map-sidebar">
+        <div class="sidebar-head">
+            <div>
+                <h2 style="margin:0;">Active Buses</h2>
+                <div class="text-small text-muted"><span id="bus-count">0</span> on the map</div>
+            </div>
+            <div class="live-badge"><span class="dot"></span> LIVE</div>
+        </div>
+
+        <div class="form-group">
+            <select id="route-filter">
+                <option value="">All routes</option>
+            </select>
+        </div>
+
+        <h3>Buses</h3>
+        <div id="bus-list" class="text-small text-muted">
+            <div style="padding: 1rem 0; text-align: center;"><i class="fa-solid fa-spinner fa-spin"></i> Loading buses…</div>
+        </div>
+
+        <h3>Routes</h3>
+        <div id="route-list" class="text-small text-muted"></div>
+    </aside>
+
+    <div id="map"></div>
+
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/pwa.js"></script>
+<script>
+    const user = API.session.getUser();
+    if (!user) { location.href = `/login.html?from=${encodeURIComponent(location.pathname)}`; }
+    UI.renderNavbar(location.pathname);
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"
+        integrity="sha384-2huaZvOR9iDzHqslqwpR87isEmrfxqyWOF7hr7BY6KG0+hVKLoEXMPUJw3ynWuhO" crossorigin="anonymous"
+        onerror="console.warn('[map] socket.io CDN blocked — using polling only')"></script>
+<script src="/js/realtime.js"></script>
+<script>
+    const LNCT = { lat: 23.307, lng: 77.402, zoom: 12 };
+
+    const map = L.map('map', { zoomControl: true }).setView([LNCT.lat, LNCT.lng], LNCT.zoom);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors',
+    }).addTo(map);
+
+    L.marker([LNCT.lat, LNCT.lng], {
+        icon: L.divIcon({
+            className: '',
+            html: `<div style="background: #0f172a; color: white; padding: .3rem .55rem; border-radius: 10px; font-weight: 600; font-size: .8rem; box-shadow: 0 4px 10px rgba(0,0,0,.25);">
+                     <i class="fa-solid fa-building-columns"></i> LNCT Main Gate
+                   </div>`,
+            iconSize: [160, 30], iconAnchor: [80, 15],
+        }),
+    }).addTo(map);
+
+    const busMarkers = new Map();
+    const busData    = new Map();
+    const routeLayer = L.layerGroup().addTo(map);
+    const stopLayer  = L.layerGroup().addTo(map);
+    let currentRouteFilter = '';
+    let selectedBusId = null;
+
+    function busIcon(bus) {
+        const color = bus.color || '#2563eb';
+        return L.divIcon({
+            className: '',
+            html: `<div class="bus-marker ${bus.status || 'idle'}" style="background:${color};"><i class="fa-solid fa-bus"></i></div>`,
+            iconSize: [38, 38], iconAnchor: [19, 19],
+        });
+    }
+
+    function busPopupHTML(bus) {
+        const speed = bus.speed_kmh != null ? `${Math.round(bus.speed_kmh)} km/h` : '—';
+        const driver = bus.driver_name ? UI.escapeHtml(bus.driver_name) : 'Unassigned';
+        const route = bus.route_name ? UI.escapeHtml(bus.route_name) : '—';
+        const seen = bus.recorded_at ? UI.timeAgo(bus.recorded_at) : 'never';
+        return `
+            <div style="min-width: 200px;">
+                <div style="display:flex; gap:.5rem; align-items:center; margin-bottom:.35rem;">
+                    <div style="width:10px; height:10px; border-radius:50%; background:${bus.color || '#2563eb'};"></div>
+                    <strong>${UI.escapeHtml(bus.number || '')}</strong>
+                    <span class="role-pill admin" style="background:#e2e8f0;color:#334155;">${UI.escapeHtml(bus.registration_no || '')}</span>
+                </div>
+                <div class="text-small"><strong>Route:</strong> ${route}</div>
+                <div class="text-small"><strong>Driver:</strong> ${driver}</div>
+                <div class="text-small"><strong>Status:</strong> ${UI.statusPill(bus.status || 'idle')}</div>
+                <div class="text-small"><strong>Speed:</strong> ${speed}</div>
+                <div class="text-small text-muted" style="margin-top:.3rem;">Last ping: ${seen}</div>
+                ${bus.route_id ? `<a href="/routes.html?id=${bus.route_id}" class="btn btn-outline btn-sm" style="margin-top:.5rem;"><i class="fa-solid fa-route"></i> Route details</a>` : ''}
+            </div>
+        `;
+    }
+
+    function upsertBusMarker(bus) {
+        const id = bus.id || bus.bus_id;
+        busData.set(id, { ...busData.get(id), ...bus, id });
+        if (bus.lat == null || bus.lng == null) return;
+        if (busMarkers.has(id)) {
+            const m = busMarkers.get(id);
+            m.setLatLng([bus.lat, bus.lng]);
+            m.setIcon(busIcon(bus));
+            m.setPopupContent(busPopupHTML(busData.get(id)));
+        } else {
+            const m = L.marker([bus.lat, bus.lng], { icon: busIcon(bus) }).addTo(map);
+            m.bindPopup(busPopupHTML(busData.get(id)));
+            m.on('click', () => { selectedBusId = id; renderBusList(); });
+            busMarkers.set(id, m);
+        }
+    }
+
+    function applyRouteFilter() {
+        busMarkers.forEach((m, id) => {
+            const bus = busData.get(id);
+            if (!currentRouteFilter || String(bus.route_id) === String(currentRouteFilter)) {
+                if (!map.hasLayer(m)) m.addTo(map);
+            } else {
+                if (map.hasLayer(m)) map.removeLayer(m);
+            }
+        });
+    }
+
+    function renderBusList() {
+        const el = document.getElementById('bus-list');
+        const arr = [...busData.values()]
+            .filter((b) => !currentRouteFilter || String(b.route_id) === String(currentRouteFilter))
+            .sort((a, b) => (a.number || '').localeCompare(b.number || ''));
+        document.getElementById('bus-count').textContent = arr.length;
+        if (!arr.length) {
+            el.innerHTML = '<div style="padding: 1rem 0; text-align: center; color: var(--ink-3);">No buses match this filter.</div>';
+            return;
+        }
+        el.innerHTML = arr.map((b) => {
+            const active = selectedBusId === b.id;
+            return `
+                <div class="bus-item ${active ? 'active' : ''}" data-id="${b.id}">
+                    <span class="bus-dot" style="background:${b.color || '#2563eb'};"></span>
+                    <div class="bus-meta">
+                        <div class="bus-name">${UI.escapeHtml(b.number || '')} <span class="text-muted text-small" style="font-weight:400;">· ${UI.escapeHtml(b.registration_no || '')}</span></div>
+                        <div class="bus-route">${UI.escapeHtml(b.route_name || '—')} · ${b.recorded_at ? UI.timeAgo(b.recorded_at) : 'no pings yet'}</div>
+                    </div>
+                    ${UI.statusPill(b.status || 'idle')}
+                </div>
+            `;
+        }).join('');
+
+        el.querySelectorAll('.bus-item').forEach((row) => {
+            row.addEventListener('click', () => {
+                const id = parseInt(row.dataset.id, 10);
+                const m = busMarkers.get(id);
+                if (m) {
+                    map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 14), { duration: .6 });
+                    m.openPopup();
+                }
+                selectedBusId = id;
+                renderBusList();
+            });
+        });
+    }
+
+    function drawRoutes(routes) {
+        routeLayer.clearLayers();
+        stopLayer.clearLayers();
+        const bounds = [];
+        routes.forEach((r) => {
+            const latLngs = (r.stops || []).filter((s) => s.lat != null).map((s) => [s.lat, s.lng]);
+            if (latLngs.length >= 2) {
+                L.polyline(latLngs, { color: r.color || '#2563eb', weight: 4, opacity: .75, dashArray: '4 6' })
+                    .bindTooltip(`${r.code || ''} · ${r.name}`, { sticky: true })
+                    .addTo(routeLayer);
+                bounds.push(...latLngs);
+            }
+            (r.stops || []).forEach((s) => {
+                if (s.lat == null) return;
+                L.circleMarker([s.lat, s.lng], { radius: 5, color: r.color || '#2563eb', weight: 2, fillColor: '#fff', fillOpacity: 1 })
+                    .bindTooltip(s.name, { direction: 'top' })
+                    .addTo(stopLayer);
+            });
+        });
+        if (bounds.length) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+    }
+
+    async function initStatic() {
+        try {
+            const { routes } = await API.routes.list();
+            const sel = document.getElementById('route-filter');
+            sel.innerHTML = '<option value="">All routes</option>' + routes.map((r) =>
+                `<option value="${r.id}">${r.code ? r.code + ' — ' : ''}${UI.escapeHtml(r.name)}</option>`
+            ).join('');
+            sel.addEventListener('change', () => {
+                currentRouteFilter = sel.value;
+                applyRouteFilter();
+                renderBusList();
+            });
+
+            document.getElementById('route-list').innerHTML = routes.map((r) => `
+                <div class="bus-item">
+                    <span class="bus-dot" style="background:${r.color};"></span>
+                    <div class="bus-meta">
+                        <div class="bus-name">${UI.escapeHtml(r.code || '')} ${UI.escapeHtml(r.name)}</div>
+                        <div class="bus-route">${UI.escapeHtml(r.start_point)} → ${UI.escapeHtml(r.end_point)}</div>
+                    </div>
+                </div>
+            `).join('') || '<div class="text-muted">No routes yet.</div>';
+
+            drawRoutes(routes);
+        } catch (err) {
+            console.error('Map init error:', err);
+            UI.showToast('Could not load route data: ' + err.message);
+        }
+    }
+
+    initStatic().then(() => {
+        Realtime.subscribe({
+            pollMs: 3500,
+            onBuses: (buses) => {
+                buses.forEach(upsertBusMarker);
+                renderBusList();
+                applyRouteFilter();
+            },
+            onNotice: (n) => UI.showToast(`Notice: ${n.title}`, { duration: 4000 }),
+        });
+    });
+</script>
+</body>
+</html>

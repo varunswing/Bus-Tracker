@@ -1,0 +1,16 @@
+.git
+.gitignore
+.gitattributes
+cursor_health_tracking_application_enha.md
+node_modules
+coverage
+.vscode
+.idea
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+scripts/
+backend/database/*.db
+backend/database/*.db-journal

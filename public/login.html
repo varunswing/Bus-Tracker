@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Sign in — LNCT Bus Tracker</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="/styles/main.css">
+</head>
+<body>
+
+<div class="auth-shell">
+
+    <aside class="auth-side">
+        <a href="/" class="auth-brand" style="color:white; text-decoration:none;">
+            <span class="brand-logo"><i class="fa-solid fa-bus"></i></span>
+            <span>LNCT Bus Tracker</span>
+        </a>
+        <div>
+            <h1 class="auth-headline">Welcome back.<br>Your bus is on the way.</h1>
+            <ul>
+                <li><i class="fa-solid fa-circle-check"></i> Live GPS for every campus bus</li>
+                <li><i class="fa-solid fa-circle-check"></i> Route-wise ETAs &amp; stop-by-stop view</li>
+                <li><i class="fa-solid fa-circle-check"></i> Instant delay alerts from the transport office</li>
+                <li><i class="fa-solid fa-circle-check"></i> Works on phone, tablet, or desktop</li>
+            </ul>
+        </div>
+        <div class="auth-foot">LNCT Bhopal · Transport Management</div>
+    </aside>
+
+    <main class="auth-main">
+        <div class="auth-card">
+            <h1>Sign in</h1>
+            <p class="sub">Pick your role and sign in with your email (or LNCT ID) and password.</p>
+
+            <div class="role-tabs" role="tablist">
+                <button class="role-tab active" data-role="student" type="button"><i class="fa-solid fa-user-graduate"></i> Student</button>
+                <button class="role-tab"        data-role="driver"  type="button"><i class="fa-solid fa-steering-wheel"></i> Driver</button>
+                <button class="role-tab"        data-role="admin"   type="button"><i class="fa-solid fa-shield-halved"></i> Admin</button>
+            </div>
+
+            <div id="form-alert" class="alert alert-error" role="alert"></div>
+
+            <form id="login-form" novalidate>
+                <div class="form-group">
+                    <label for="identifier" id="identifier-label">Email</label>
+                    <input type="text" id="identifier" name="identifier" autocomplete="username" required placeholder="you@lnct.ac.in">
+                    <span class="hint" id="identifier-hint">Use your LNCT email or LNCT ID.</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <div class="input-with-eye">
+                        <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="Your password">
+                        <button type="button" class="eye-btn" id="toggle-pw" aria-label="Show password">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block btn-lg" id="submit-btn">
+                    <i class="fa-solid fa-right-to-bracket"></i> Sign in
+                </button>
+            </form>
+
+            <p class="text-center text-small mt-3 text-muted">
+                New here? <a href="/signup.html">Create an account</a>
+            </p>
+
+            <details class="mt-2" style="font-size:.85rem; color: var(--ink-3);">
+                <summary style="cursor:pointer;">Demo credentials for testing</summary>
+                <ul style="margin:.5rem 0 0; padding-left:1.1rem;">
+                    <li><strong>Admin:</strong> admin@lnct.ac.in / Admin@1234</li>
+                    <li><strong>Driver:</strong> rajesh.driver@lnct.ac.in / Driver@1234</li>
+                    <li><strong>Student:</strong> aditi.sharma@lnct.ac.in / Student@1234</li>
+                </ul>
+            </details>
+        </div>
+    </main>
+
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+    let currentRole = 'student';
+    const alertBox = document.getElementById('form-alert');
+    const identifierInput = document.getElementById('identifier');
+    const identifierLabel = document.getElementById('identifier-label');
+    const identifierHint  = document.getElementById('identifier-hint');
+
+    document.querySelectorAll('.role-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.role-tab').forEach((t) => t.classList.remove('active'));
+            tab.classList.add('active');
+            currentRole = tab.dataset.role;
+
+            if (currentRole === 'admin') {
+                identifierLabel.textContent = 'Admin email';
+                identifierInput.placeholder = 'admin@lnct.ac.in';
+                identifierHint.textContent = 'Admins sign in with email only.';
+            } else {
+                identifierLabel.textContent = 'Email or LNCT ID';
+                identifierInput.placeholder = currentRole === 'driver' ? 'driver@lnct.ac.in' : '0126CS221123';
+                identifierHint.textContent = 'Use your LNCT email or LNCT enrollment/staff ID.';
+            }
+        });
+    });
+
+    document.getElementById('toggle-pw').addEventListener('click', () => {
+        const pw = document.getElementById('password');
+        const icon = document.querySelector('#toggle-pw i');
+        const shown = pw.type === 'text';
+        pw.type = shown ? 'password' : 'text';
+        icon.className = shown ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
+    });
+
+    function showError(msg) {
+        alertBox.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span>${msg}</span>`;
+        alertBox.className = 'alert alert-error visible';
+    }
+    function clearError() { alertBox.className = 'alert alert-error'; }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        const btn = document.getElementById('submit-btn');
+        btn.disabled = true;
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in…';
+
+        const identifier = identifierInput.value.trim();
+        const password = document.getElementById('password').value;
+        const body = { password, role: currentRole };
+        if (identifier.includes('@')) body.email = identifier;
+        else body.lnct_id = identifier;
+
+        try {
+            const { token, user } = await API.auth.login(body);
+            API.session.setSession(token, user);
+
+            const params = new URLSearchParams(location.search);
+            const redirect = params.get('from');
+            if (redirect && redirect.startsWith('/')) {
+                location.href = redirect;
+            } else {
+                location.href = user.role === 'admin' ? '/admin.html'
+                              : user.role === 'driver' ? '/driver.html'
+                              : '/dashboard.html';
+            }
+        } catch (err) {
+            showError(err.message || 'Sign-in failed.');
+            btn.disabled = false;
+            btn.innerHTML = originalHTML;
+        }
+    });
+
+    // If already signed in, send them to their role-home immediately.
+    (function redirectIfAuthed() {
+        const u = API.session.getUser();
+        if (u) {
+            location.replace(u.role === 'admin' ? '/admin.html'
+                           : u.role === 'driver' ? '/driver.html'
+                           : '/dashboard.html');
+        }
+    })();
+</script>
+</body>
+</html>

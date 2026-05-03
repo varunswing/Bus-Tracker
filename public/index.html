@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>LNCT Bus Tracker — Live campus bus tracking for LNCT Bhopal</title>
+<meta name="description" content="Track every LNCT Bhopal campus bus live. Role-based access for students, drivers, and admins.">
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="/styles/main.css">
+</head>
+<body>
+
+<div id="navbar"></div>
+
+<section class="hero">
+    <div class="container">
+        <h1>Live campus bus tracking<br>for LNCT Bhopal</h1>
+        <p>See every LNCT bus on a live map, follow your route, never miss the morning pickup again. Built for students, drivers, and the transport office.</p>
+        <div class="actions">
+            <a href="/signup.html" class="btn btn-primary btn-lg">
+                <i class="fa-solid fa-user-plus"></i> Sign up with LNCT ID
+            </a>
+            <a href="/login.html" class="btn btn-outline btn-lg">
+                <i class="fa-solid fa-right-to-bracket"></i> Sign in
+            </a>
+            <a href="/map.html" class="btn btn-ghost btn-lg">
+                <i class="fa-solid fa-map-location-dot"></i> Preview live map
+            </a>
+        </div>
+    </div>
+</section>
+
+<section class="container" style="padding: 2rem 1.25rem 4rem;">
+    <div class="feature-grid">
+        <div class="card feature-card">
+            <div class="feature-icon"><i class="fa-solid fa-location-dot"></i></div>
+            <h3>Real-time location</h3>
+            <p>GPS pings from every driver, broadcast over WebSockets — the map updates under a second.</p>
+        </div>
+        <div class="card feature-card">
+            <div class="feature-icon" style="background: linear-gradient(135deg, #16a34a, #22c55e);">
+                <i class="fa-solid fa-user-graduate"></i>
+            </div>
+            <h3>Student-first</h3>
+            <p>Follow your bus, see the next stop, and get ETAs so you can leave home at the right minute.</p>
+        </div>
+        <div class="card feature-card">
+            <div class="feature-icon" style="background: linear-gradient(135deg, #f97316, #ef4444);">
+                <i class="fa-solid fa-steering-wheel"></i>
+            </div>
+            <h3>Built for drivers</h3>
+            <p>Tap once to start a trip. The app quietly broadcasts your GPS while it's in your pocket.</p>
+        </div>
+        <div class="card feature-card">
+            <div class="feature-icon" style="background: linear-gradient(135deg, #a855f7, #6366f1);">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <h3>LNCT ID-gated</h3>
+            <p>Only students and drivers with a valid LNCT enrollment / staff ID can register. No outsiders.</p>
+        </div>
+        <div class="card feature-card">
+            <div class="feature-icon" style="background: linear-gradient(135deg, #0ea5e9, #2563eb);">
+                <i class="fa-solid fa-route"></i>
+            </div>
+            <h3>All your routes</h3>
+            <p>MP Nagar, Habibganj, Kolar, Bairagarh, Ayodhya Bypass — every campus route on one map.</p>
+        </div>
+        <div class="card feature-card">
+            <div class="feature-icon" style="background: linear-gradient(135deg, #ef4444, #dc2626);">
+                <i class="fa-solid fa-mobile-screen-button"></i>
+            </div>
+            <h3>Install as an app</h3>
+            <p>PWA-ready. Add to home screen on Android or iOS and it behaves like a native app.</p>
+        </div>
+    </div>
+</section>
+
+<section class="container" style="padding: 0 1.25rem 4rem;">
+    <div class="card" style="background: linear-gradient(135deg, #eff6ff, #ecfdf5); border-color: #bfdbfe;">
+        <h2><i class="fa-solid fa-users"></i> Three roles, one system</h2>
+        <div class="grid grid-3 mt-2">
+            <div>
+                <h3><span class="role-pill student">Student</span></h3>
+                <p class="text-muted text-small">
+                    Sign up with your <strong>LNCT enrollment ID</strong>. Follow your bus, see ETAs at each stop, get notified about delays.
+                </p>
+            </div>
+            <div>
+                <h3><span class="role-pill driver">Staff / Driver</span></h3>
+                <p class="text-muted text-small">
+                    Sign up with your <strong>LNCT staff ID</strong>. Start a trip with one tap — the app broadcasts your GPS in the background.
+                </p>
+            </div>
+            <div>
+                <h3><span class="role-pill admin">Admin</span></h3>
+                <p class="text-muted text-small">
+                    The transport office edits buses, routes, and drivers. Posts notices. Can override anything on the system.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="footer">
+    <div class="container">
+        <p>Made for <strong>LNCT Bhopal</strong> · Powered by Leaflet &amp; OpenStreetMap</p>
+        <p class="text-small">
+            <a href="/login.html">Sign in</a> ·
+            <a href="/signup.html">Sign up</a> ·
+            <a href="/map.html">Live map</a>
+        </p>
+    </div>
+</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/pwa.js"></script>
+<script>
+    UI.renderNavbar(location.pathname);
+    // If already signed in, bump the "sign up / sign in" hero over to their role home.
+    const user = API.session.getUser();
+    if (user) {
+        const go = user.role === 'admin' ? '/admin.html'
+                  : user.role === 'driver' ? '/driver.html'
+                  : '/dashboard.html';
+        document.querySelectorAll('.hero .actions').forEach((el) => {
+            el.innerHTML = `
+                <a href="${go}" class="btn btn-primary btn-lg">
+                    <i class="fa-solid fa-gauge"></i> Go to my dashboard
+                </a>
+                <a href="/map.html" class="btn btn-outline btn-lg">
+                    <i class="fa-solid fa-map-location-dot"></i> Open live map
+                </a>
+            `;
+        });
+    }
+</script>
+</body>
+</html>

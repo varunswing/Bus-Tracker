@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>My Dashboard — LNCT Bus Tracker</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="/styles/main.css">
+</head>
+<body>
+
+<div id="navbar"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/pwa.js"></script>
+<script src="/js/auth-guard.js" data-roles="student,driver,admin"></script>
+
+<main class="container" style="padding: 1.5rem 1.25rem 4rem;">
+
+    <div class="justify-between mb-2">
+        <div>
+            <h1 id="greeting" style="margin:0;">Welcome 👋</h1>
+            <p class="text-muted" id="greeting-sub">Here's what's happening with LNCT buses right now.</p>
+        </div>
+        <a href="/map.html" class="btn btn-primary"><i class="fa-solid fa-map-location-dot"></i> Open live map</a>
+    </div>
+
+    <div class="grid grid-3 mt-2" id="summary-cards">
+        <div class="card stat-card">
+            <div class="stat-icon" style="background: linear-gradient(135deg, #2563eb, #0ea5e9);"><i class="fa-solid fa-bus"></i></div>
+            <div class="stat-value" id="stat-total">—</div>
+            <div class="stat-label">Active buses</div>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-icon" style="background: linear-gradient(135deg, #16a34a, #22c55e);"><i class="fa-solid fa-satellite-dish"></i></div>
+            <div class="stat-value" id="stat-ontrip">—</div>
+            <div class="stat-label">On trip right now</div>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-icon" style="background: linear-gradient(135deg, #f97316, #ef4444);"><i class="fa-solid fa-route"></i></div>
+            <div class="stat-value" id="stat-routes">—</div>
+            <div class="stat-label">Routes</div>
+        </div>
+    </div>
+
+    <div class="grid grid-2 mt-3">
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-heart"></i> My Followed Routes</h2>
+                <span class="text-small text-muted">Buses on routes you follow</span>
+            </div>
+            <div id="followed-list" class="text-muted">
+                <div style="padding:.5rem 0;"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</div>
+            </div>
+            <button id="follow-btn" class="btn btn-outline btn-sm mt-1"><i class="fa-solid fa-plus"></i> Follow a route / bus</button>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-bullhorn"></i> Notices</h2>
+                <a href="/notices.html" class="text-small">See all →</a>
+            </div>
+            <div id="notice-list" class="text-muted">
+                <div style="padding:.5rem 0;"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header">
+            <h2><i class="fa-solid fa-list-ul"></i> Live Bus Status</h2>
+            <a href="/map.html" class="text-small">Open live map →</a>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Bus</th><th>Route</th><th>Driver</th><th>Status</th><th>Speed</th><th>Last Ping</th></tr>
+                </thead>
+                <tbody id="live-body">
+                    <tr><td colspan="6" class="text-muted" style="text-align:center; padding: 1rem;">—</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</main>
+
+<!-- Follow modal -->
+<div class="modal-overlay" id="follow-modal">
+    <div class="modal">
+        <h2>Follow a bus or route</h2>
+        <p class="text-muted text-small">Followed items show up at the top of your dashboard and you'll get delay notices for them.</p>
+        <div class="form-group">
+            <label for="follow-route">Route</label>
+            <select id="follow-route"></select>
+        </div>
+        <div class="form-group">
+            <label for="follow-bus">Bus (optional)</label>
+            <select id="follow-bus"><option value="">Any bus on this route</option></select>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost" data-close-modal>Cancel</button>
+            <button class="btn btn-primary" id="follow-confirm"><i class="fa-solid fa-heart"></i> Follow</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    UI.renderNavbar(location.pathname);
+    UI.wireModalDismiss();
+
+    const user = API.session.getUser();
+    if (user) {
+        const hour = new Date().getHours();
+        const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+        document.getElementById('greeting').textContent = `${greet}, ${user.name.split(' ')[0]} 👋`;
+    }
+
+    let allBuses = [];
+    let allRoutes = [];
+
+    async function loadAll() {
+        try {
+            const [{ buses }, { routes }, { subscriptions }, { notices }] = await Promise.all([
+                API.buses.live(),
+                API.routes.list(),
+                API.subscriptions.list(),
+                API.notices.list(),
+            ]);
+            allBuses  = buses;
+            allRoutes = routes;
+
+            // Summary
+            document.getElementById('stat-total').textContent   = buses.length;
+            document.getElementById('stat-ontrip').textContent  = buses.filter((b) => b.status === 'on_trip').length;
+            document.getElementById('stat-routes').textContent  = routes.length;
+
+            renderFollowed(subscriptions, buses);
+            renderNotices(notices);
+            renderLiveTable(buses);
+
+            // Populate follow modal selects.
+            document.getElementById('follow-route').innerHTML = routes.map((r) => `
+                <option value="${r.id}">${r.code ? r.code + ' — ' : ''}${UI.escapeHtml(r.name)}</option>
+            `).join('');
+            updateBusSelectForRoute();
+        } catch (err) {
+            console.error(err);
+            UI.showToast('Could not load dashboard data.');
+        }
+    }
+
+    function renderFollowed(subscriptions, buses) {
+        const el = document.getElementById('followed-list');
+        if (!subscriptions.length) {
+            el.innerHTML = '<div class="text-muted" style="padding:.5rem 0;">You don\'t follow any buses or routes yet. Follow your morning route to see it at a glance.</div>';
+            return;
+        }
+        el.innerHTML = subscriptions.map((s) => {
+            const busesOnRoute = buses.filter((b) => s.route_id && b.route_id === s.route_id);
+            const specific = s.bus_id ? buses.find((b) => b.bus_id === s.bus_id || b.id === s.bus_id) : null;
+            const statusLine = specific
+                ? `${UI.statusPill(specific.status || 'idle')} · ${specific.recorded_at ? 'Last seen ' + UI.timeAgo(specific.recorded_at) : 'no location yet'}`
+                : busesOnRoute.length
+                    ? `${busesOnRoute.length} bus(es) — ${busesOnRoute.filter((b) => b.status === 'on_trip').length} on trip`
+                    : 'No buses currently on this route';
+            return `
+                <div class="bus-item">
+                    <span class="bus-dot" style="background:${s.route_color || s.bus_color || '#2563eb'};"></span>
+                    <div class="bus-meta">
+                        <div class="bus-name">${UI.escapeHtml(s.route_code || s.bus_number || 'Following')} ${UI.escapeHtml(s.route_name || '')}</div>
+                        <div class="bus-route">${statusLine}</div>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" data-unfollow="${s.id}" title="Unfollow"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            `;
+        }).join('');
+
+        el.querySelectorAll('[data-unfollow]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                try {
+                    await API.subscriptions.unfollow(btn.dataset.unfollow);
+                    UI.showToast('Unfollowed.');
+                    loadAll();
+                } catch (err) { UI.showToast(err.message); }
+            });
+        });
+    }
+
+    function renderNotices(notices) {
+        const el = document.getElementById('notice-list');
+        if (!notices.length) {
+            el.innerHTML = '<div class="text-muted" style="padding:.5rem 0;">No active notices right now.</div>';
+            return;
+        }
+        el.innerHTML = notices.slice(0, 4).map((n) => `
+            <div class="notice notice-${n.severity}">
+                <i class="fa-solid ${n.severity === 'urgent' ? 'fa-triangle-exclamation' : n.severity === 'warning' ? 'fa-circle-exclamation' : 'fa-bullhorn'}"></i>
+                <div>
+                    <strong>${UI.escapeHtml(n.title)}</strong>
+                    <div class="text-small">${UI.escapeHtml(n.body)}</div>
+                    <div class="text-small text-muted">${UI.timeAgo(n.created_at)}${n.author_name ? ' · ' + UI.escapeHtml(n.author_name) : ''}</div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderLiveTable(buses) {
+        const body = document.getElementById('live-body');
+        if (!buses.length) {
+            body.innerHTML = '<tr><td colspan="6" class="text-muted" style="text-align:center; padding: 1rem;">No buses registered yet.</td></tr>';
+            return;
+        }
+        body.innerHTML = buses.map((b) => `
+            <tr>
+                <td>
+                    <div style="display:flex; align-items:center; gap:.5rem;">
+                        <span class="bus-dot" style="background:${b.color || '#2563eb'};"></span>
+                        <div>
+                            <strong>${UI.escapeHtml(b.number || '')}</strong>
+                            <div class="text-small text-muted">${UI.escapeHtml(b.registration_no || '')}</div>
+                        </div>
+                    </div>
+                </td>
+                <td>${UI.escapeHtml(b.route_name || '—')}</td>
+                <td>${UI.escapeHtml(b.driver_name || 'Unassigned')}</td>
+                <td>${UI.statusPill(b.status || 'idle')}</td>
+                <td>${UI.formatKmh(b.speed_kmh)}</td>
+                <td>${b.recorded_at ? UI.timeAgo(b.recorded_at) : '—'}</td>
+            </tr>
+        `).join('');
+    }
+
+    function updateBusSelectForRoute() {
+        const routeId = parseInt(document.getElementById('follow-route').value, 10);
+        const busSel = document.getElementById('follow-bus');
+        const buses = allBuses.filter((b) => b.route_id === routeId);
+        busSel.innerHTML = '<option value="">Any bus on this route</option>' + buses.map((b) => `
+            <option value="${b.id || b.bus_id}">${UI.escapeHtml(b.number)} · ${UI.escapeHtml(b.registration_no || '')}</option>
+        `).join('');
+    }
+
+    document.getElementById('follow-btn').addEventListener('click', () => UI.openModal('follow-modal'));
+    document.getElementById('follow-route').addEventListener('change', updateBusSelectForRoute);
+
+    document.getElementById('follow-confirm').addEventListener('click', async () => {
+        const routeId = parseInt(document.getElementById('follow-route').value, 10) || null;
+        const busId   = parseInt(document.getElementById('follow-bus').value, 10)   || null;
+        try {
+            await API.subscriptions.follow({ route_id: routeId, bus_id: busId });
+            UI.showToast('Following.');
+            UI.closeModal('follow-modal');
+            loadAll();
+        } catch (err) { UI.showToast(err.message); }
+    });
+
+    loadAll();
+    setInterval(loadAll, 45_000);
+</script>
+</body>
+</html>

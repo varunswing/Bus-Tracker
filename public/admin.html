@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Admin Console — LNCT Bus Tracker</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="/styles/main.css">
+<style>
+    .tab-bar {
+        display: flex; gap: .25rem; background: white; border: 1px solid var(--line);
+        padding: .3rem; border-radius: 12px; margin-bottom: 1.25rem; overflow-x: auto;
+    }
+    .tab-btn {
+        padding: .55rem 1rem; border: none; background: transparent; border-radius: 9px;
+        font-weight: 600; color: var(--ink-2); cursor: pointer; white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--primary-50); color: var(--primary-600); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+</style>
+</head>
+<body>
+
+<div id="navbar"></div>
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/pwa.js"></script>
+<script src="/js/auth-guard.js" data-roles="admin"></script>
+
+<main class="container" style="padding: 1.5rem 1.25rem 4rem;">
+    <div class="justify-between mb-2">
+        <div>
+            <h1 style="margin:0;">Admin Console</h1>
+            <p class="text-muted">Manage every bus, route, driver, and student on LNCT Bus Tracker.</p>
+        </div>
+    </div>
+
+    <div class="grid grid-4 mb-2" id="stats-row">
+        <div class="card stat-card"><div class="stat-icon" style="background:#2563eb;"><i class="fa-solid fa-bus"></i></div><div class="stat-value" id="s-buses">—</div><div class="stat-label">Active buses</div></div>
+        <div class="card stat-card"><div class="stat-icon" style="background:#16a34a;"><i class="fa-solid fa-satellite-dish"></i></div><div class="stat-value" id="s-ontrip">—</div><div class="stat-label">On trip</div></div>
+        <div class="card stat-card"><div class="stat-icon" style="background:#f97316;"><i class="fa-solid fa-route"></i></div><div class="stat-value" id="s-routes">—</div><div class="stat-label">Routes</div></div>
+        <div class="card stat-card"><div class="stat-icon" style="background:#0ea5e9;"><i class="fa-solid fa-user-graduate"></i></div><div class="stat-value" id="s-students">—</div><div class="stat-label">Students</div></div>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-btn active" data-tab="buses"><i class="fa-solid fa-bus"></i> Buses</button>
+        <button class="tab-btn"        data-tab="routes"><i class="fa-solid fa-route"></i> Routes</button>
+        <button class="tab-btn"        data-tab="drivers"><i class="fa-solid fa-steering-wheel"></i> Drivers</button>
+        <button class="tab-btn"        data-tab="students"><i class="fa-solid fa-user-graduate"></i> Students</button>
+        <button class="tab-btn"        data-tab="notices"><i class="fa-solid fa-bullhorn"></i> Notices</button>
+    </div>
+
+    <!-- BUSES ------------------------------------------------------------ -->
+    <section class="tab-panel active" id="tab-buses">
+        <div class="card">
+            <div class="card-header">
+                <h2>Buses</h2>
+                <button class="btn btn-primary btn-sm" id="add-bus-btn"><i class="fa-solid fa-plus"></i> Add bus</button>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Number</th><th>Reg. no.</th><th>Model</th><th>Capacity</th>
+                            <th>Driver</th><th>Route</th><th>Status</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="buses-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ROUTES ----------------------------------------------------------- -->
+    <section class="tab-panel" id="tab-routes">
+        <div class="card">
+            <div class="card-header">
+                <h2>Routes</h2>
+                <button class="btn btn-primary btn-sm" id="add-route-btn"><i class="fa-solid fa-plus"></i> Add route</button>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Code</th><th>Name</th><th>From → To</th><th>Distance</th><th>Duration</th><th>Stops</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="routes-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- DRIVERS ---------------------------------------------------------- -->
+    <section class="tab-panel" id="tab-drivers">
+        <div class="card">
+            <div class="card-header">
+                <h2>Drivers</h2>
+                <button class="btn btn-primary btn-sm" id="add-driver-btn"><i class="fa-solid fa-plus"></i> Add driver</button>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>LNCT ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Department</th><th>Active</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="drivers-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- STUDENTS --------------------------------------------------------- -->
+    <section class="tab-panel" id="tab-students">
+        <div class="card">
+            <div class="card-header">
+                <h2>Students</h2>
+                <span class="text-muted text-small">Accounts auto-created on signup</span>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>LNCT ID</th><th>Name</th><th>Email</th><th>Dept</th><th>Year</th><th>Active</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="students-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- NOTICES ---------------------------------------------------------- -->
+    <section class="tab-panel" id="tab-notices">
+        <div class="grid grid-2">
+            <div class="card">
+                <h2>Post a notice</h2>
+                <p class="text-muted text-small">Post delays, cancellations, or general announcements.</p>
+                <div class="form-group">
+                    <label for="n-title">Title</label>
+                    <input type="text" id="n-title" placeholder="e.g. Route 2 delayed by 20 minutes">
+                </div>
+                <div class="form-group">
+                    <label for="n-body">Message</label>
+                    <textarea id="n-body" rows="3" placeholder="Details…"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="n-audience">Audience</label>
+                        <select id="n-audience">
+                            <option value="all">All</option>
+                            <option value="students">Students</option>
+                            <option value="drivers">Drivers</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="n-severity">Severity</label>
+                        <select id="n-severity">
+                            <option value="info">Info</option>
+                            <option value="warning">Warning</option>
+                            <option value="urgent">Urgent</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="btn btn-primary" id="post-notice-btn"><i class="fa-solid fa-paper-plane"></i> Post notice</button>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <h2>Recent notices</h2>
+                    <button class="btn btn-ghost btn-sm" id="refresh-notices"><i class="fa-solid fa-rotate"></i></button>
+                </div>
+                <div id="notice-admin-list" class="text-muted">Loading…</div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<!-- BUS MODAL -->
+<div class="modal-overlay" id="bus-modal">
+    <div class="modal">
+        <h2 id="bus-modal-title">Add bus</h2>
+        <form id="bus-form">
+            <input type="hidden" id="bus-id">
+            <div class="form-row">
+                <div class="form-group"><label>Bus number</label><input id="bus-number" required placeholder="LNCT-06"></div>
+                <div class="form-group"><label>Registration number</label><input id="bus-reg" required placeholder="MP-04-AB-1239"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>Model</label><input id="bus-model" placeholder="Tata Starbus"></div>
+                <div class="form-group"><label>Capacity</label><input type="number" id="bus-capacity" value="40" min="1" max="120"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>Driver</label><select id="bus-driver"><option value="">Unassigned</option></select></div>
+                <div class="form-group"><label>Default route</label><select id="bus-route"><option value="">None</option></select></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>Color</label><input type="color" id="bus-color" value="#22c55e"></div>
+                <div class="form-group"><label>Status</label>
+                    <select id="bus-status">
+                        <option value="idle">Idle</option>
+                        <option value="on_trip">On trip</option>
+                        <option value="paused">Paused</option>
+                        <option value="maintenance">Maintenance</option>
+                        <option value="offline">Offline</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group"><label>Notes</label><textarea id="bus-notes" rows="2" placeholder="Optional"></textarea></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ROUTE MODAL -->
+<div class="modal-overlay" id="route-modal">
+    <div class="modal" style="max-width: 700px;">
+        <h2 id="route-modal-title">Add route</h2>
+        <form id="route-form">
+            <input type="hidden" id="route-id">
+            <div class="form-row">
+                <div class="form-group"><label>Code</label><input id="route-code" placeholder="R6"></div>
+                <div class="form-group"><label>Name</label><input id="route-name" required placeholder="Route 6 — ..."></div>
+            </div>
+            <div class="form-group"><label>Description</label><input id="route-desc" placeholder="Via ..."></div>
+            <div class="form-row">
+                <div class="form-group"><label>Start point</label><input id="route-start" required placeholder="Start stop name"></div>
+                <div class="form-group"><label>End point</label><input id="route-end" required placeholder="LNCT Main Gate"></div>
+            </div>
+            <div class="form-row-3">
+                <div class="form-group"><label>Distance (km)</label><input type="number" step="0.1" id="route-dist" placeholder="12"></div>
+                <div class="form-group"><label>Duration (min)</label><input type="number" id="route-duration" placeholder="40"></div>
+                <div class="form-group"><label>Color</label><input type="color" id="route-color" value="#2563eb"></div>
+            </div>
+            <div class="form-group">
+                <label>Stops (JSON array)</label>
+                <textarea id="route-stops" rows="6" placeholder='[{"order":1,"name":"Start","lat":23.30,"lng":77.40,"eta_min":0}]'></textarea>
+                <span class="hint">Each stop needs name, lat, lng. Order and eta_min are optional.</span>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+                <button type="submit" class="btn btn-primary">Save route</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- DRIVER MODAL -->
+<div class="modal-overlay" id="driver-modal">
+    <div class="modal">
+        <h2 id="driver-modal-title">Add driver</h2>
+        <form id="driver-form">
+            <input type="hidden" id="driver-id">
+            <div class="form-row">
+                <div class="form-group"><label>LNCT staff ID</label><input id="driver-lnct" required placeholder="LNCT-DRV-106"></div>
+                <div class="form-group"><label>Name</label><input id="driver-name" required placeholder="Full name"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>Email</label><input id="driver-email" type="email" required placeholder="name@lnct.ac.in"></div>
+                <div class="form-group"><label>Phone</label><input id="driver-phone" placeholder="9876500000"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>Department</label><input id="driver-dept" value="Transport"></div>
+                <div class="form-group"><label>Temporary password</label><input id="driver-password" type="text" value="Driver@1234"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+                <button type="submit" class="btn btn-primary">Save driver</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    UI.renderNavbar(location.pathname);
+    UI.wireModalDismiss();
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+        });
+    });
+
+    let cache = { buses: [], routes: [], drivers: [], students: [] };
+
+    async function loadStats() {
+        try {
+            const s = await API.admin.stats();
+            document.getElementById('s-buses').textContent    = s.totalBuses;
+            document.getElementById('s-ontrip').textContent   = s.onTrip;
+            document.getElementById('s-routes').textContent   = s.totalRoutes;
+            document.getElementById('s-students').textContent = s.totalStudents;
+        } catch (err) { console.error(err); }
+    }
+
+    async function loadBuses() {
+        const { buses } = await API.buses.list();
+        cache.buses = buses;
+        document.getElementById('buses-body').innerHTML = buses.map((b) => `
+            <tr>
+                <td><div style="display:flex;gap:.4rem;align-items:center;"><span class="bus-dot" style="background:${b.color};"></span><strong>${UI.escapeHtml(b.number)}</strong></div></td>
+                <td class="coord-mono">${UI.escapeHtml(b.registration_no)}</td>
+                <td>${UI.escapeHtml(b.model || '—')}</td>
+                <td>${b.capacity}</td>
+                <td>${b.driver ? UI.escapeHtml(b.driver.name) : '<span class="text-muted">Unassigned</span>'}</td>
+                <td>${b.route ? UI.escapeHtml((b.route.code || '') + ' ' + b.route.name) : '—'}</td>
+                <td>${UI.statusPill(b.status || 'idle')}</td>
+                <td class="table-actions">
+                    <button class="btn btn-ghost btn-sm" data-edit-bus="${b.id}"><i class="fa-solid fa-pen"></i></button>
+                    <button class="btn btn-ghost btn-sm" data-del-bus="${b.id}"><i class="fa-solid fa-trash"></i></button>
+                </td>
+            </tr>
+        `).join('');
+
+        document.querySelectorAll('[data-edit-bus]').forEach((b) => b.addEventListener('click', () => openBusModal(parseInt(b.dataset.editBus, 10))));
+        document.querySelectorAll('[data-del-bus]').forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm('Deactivate this bus?')) return;
+            await API.buses.remove(b.dataset.delBus);
+            UI.showToast('Bus deactivated.');
+            loadBuses(); loadStats();
+        }));
+    }
+
+    async function loadRoutes() {
+        const { routes } = await API.routes.list();
+        cache.routes = routes;
+        document.getElementById('routes-body').innerHTML = routes.map((r) => `
+            <tr>
+                <td><span class="bus-dot" style="background:${r.color};"></span> <strong>${UI.escapeHtml(r.code || '')}</strong></td>
+                <td>${UI.escapeHtml(r.name)}</td>
+                <td>${UI.escapeHtml(r.start_point)} → ${UI.escapeHtml(r.end_point)}</td>
+                <td>${r.distance_km ? r.distance_km + ' km' : '—'}</td>
+                <td>${r.duration_min ? r.duration_min + ' min' : '—'}</td>
+                <td>${(r.stops || []).length}</td>
+                <td class="table-actions">
+                    <button class="btn btn-ghost btn-sm" data-edit-route="${r.id}"><i class="fa-solid fa-pen"></i></button>
+                    <button class="btn btn-ghost btn-sm" data-del-route="${r.id}"><i class="fa-solid fa-trash"></i></button>
+                </td>
+            </tr>
+        `).join('');
+
+        document.querySelectorAll('[data-edit-route]').forEach((b) => b.addEventListener('click', () => openRouteModal(parseInt(b.dataset.editRoute, 10))));
+        document.querySelectorAll('[data-del-route]').forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm('Deactivate this route?')) return;
+            await API.routes.remove(b.dataset.delRoute);
+            UI.showToast('Route deactivated.');
+            loadRoutes(); loadStats();
+        }));
+    }
+
+    async function loadUsers() {
+        const [{ users: drivers }, { users: students }] = await Promise.all([
+            API.admin.users('driver'), API.admin.users('student'),
+        ]);
+        cache.drivers = drivers; cache.students = students;
+
+        document.getElementById('drivers-body').innerHTML = drivers.map((u) => `
+            <tr>
+                <td class="coord-mono">${UI.escapeHtml(u.lnct_id || '—')}</td>
+                <td><strong>${UI.escapeHtml(u.name)}</strong></td>
+                <td>${UI.escapeHtml(u.email)}</td>
+                <td>${UI.escapeHtml(u.phone || '—')}</td>
+                <td>${UI.escapeHtml(u.department || '—')}</td>
+                <td>${u.is_active ? '<span class="chip" style="background:#dcfce7;color:#166534;">Active</span>' : '<span class="chip" style="background:#fee2e2;color:#991b1b;">Inactive</span>'}</td>
+                <td class="table-actions">
+                    <button class="btn btn-ghost btn-sm" data-toggle-user="${u.id}" data-active="${u.is_active}"><i class="fa-solid fa-power-off"></i></button>
+                </td>
+            </tr>
+        `).join('');
+
+        document.getElementById('students-body').innerHTML = students.map((u) => `
+            <tr>
+                <td class="coord-mono">${UI.escapeHtml(u.lnct_id || '—')}</td>
+                <td><strong>${UI.escapeHtml(u.name)}</strong></td>
+                <td>${UI.escapeHtml(u.email)}</td>
+                <td>${UI.escapeHtml(u.department || '—')}</td>
+                <td>${u.year || '—'}</td>
+                <td>${u.is_active ? '<span class="chip" style="background:#dcfce7;color:#166534;">Active</span>' : '<span class="chip" style="background:#fee2e2;color:#991b1b;">Inactive</span>'}</td>
+                <td class="table-actions">
+                    <button class="btn btn-ghost btn-sm" data-toggle-user="${u.id}" data-active="${u.is_active}"><i class="fa-solid fa-power-off"></i></button>
+                </td>
+            </tr>
+        `).join('');
+
+        document.querySelectorAll('[data-toggle-user]').forEach((b) => b.addEventListener('click', async () => {
+            const active = b.dataset.active === '1';
+            await API.admin.updateUser(b.dataset.toggleUser, { is_active: active ? 0 : 1 });
+            UI.showToast(active ? 'Account disabled.' : 'Account enabled.');
+            loadUsers(); loadStats();
+        }));
+    }
+
+    async function loadNoticesAdmin() {
+        const { notices } = await API.notices.list();
+        const el = document.getElementById('notice-admin-list');
+        if (!notices.length) { el.innerHTML = '<div class="text-muted">No notices yet.</div>'; return; }
+        el.innerHTML = notices.map((n) => `
+            <div class="notice notice-${n.severity}" style="align-items: stretch;">
+                <i class="fa-solid fa-bullhorn"></i>
+                <div style="flex:1;">
+                    <strong>${UI.escapeHtml(n.title)}</strong>
+                    <div class="text-small">${UI.escapeHtml(n.body)}</div>
+                    <div class="text-small text-muted">${UI.timeAgo(n.created_at)} · Audience: ${n.audience} · Severity: ${n.severity}</div>
+                </div>
+                <button class="btn btn-ghost btn-sm" data-del-notice="${n.id}"><i class="fa-solid fa-trash"></i></button>
+            </div>
+        `).join('');
+        el.querySelectorAll('[data-del-notice]').forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm('Delete this notice?')) return;
+            await API.notices.remove(b.dataset.delNotice);
+            UI.showToast('Deleted.');
+            loadNoticesAdmin();
+        }));
+    }
+
+    // Bus modal logic
+    function fillBusDropdowns() {
+        document.getElementById('bus-driver').innerHTML = '<option value="">Unassigned</option>' +
+            cache.drivers.map((d) => `<option value="${d.id}">${UI.escapeHtml(d.name)} (${d.lnct_id || ''})</option>`).join('');
+        document.getElementById('bus-route').innerHTML = '<option value="">None</option>' +
+            cache.routes.map((r) => `<option value="${r.id}">${UI.escapeHtml((r.code || '') + ' ' + r.name)}</option>`).join('');
+    }
+
+    function openBusModal(id) {
+        fillBusDropdowns();
+        document.getElementById('bus-form').reset();
+        if (id) {
+            const b = cache.buses.find((x) => x.id === id);
+            document.getElementById('bus-modal-title').textContent = 'Edit bus';
+            document.getElementById('bus-id').value = b.id;
+            document.getElementById('bus-number').value = b.number;
+            document.getElementById('bus-reg').value    = b.registration_no;
+            document.getElementById('bus-model').value  = b.model || '';
+            document.getElementById('bus-capacity').value = b.capacity;
+            document.getElementById('bus-driver').value = b.driver_id || '';
+            document.getElementById('bus-route').value  = b.route_id || '';
+            document.getElementById('bus-color').value  = b.color || '#22c55e';
+            document.getElementById('bus-status').value = b.status || 'idle';
+            document.getElementById('bus-notes').value  = b.notes || '';
+        } else {
+            document.getElementById('bus-modal-title').textContent = 'Add bus';
+            document.getElementById('bus-id').value = '';
+        }
+        UI.openModal('bus-modal');
+    }
+
+    document.getElementById('bus-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('bus-id').value;
+        const body = {
+            number:          document.getElementById('bus-number').value.trim(),
+            registration_no: document.getElementById('bus-reg').value.trim(),
+            model:           document.getElementById('bus-model').value.trim() || null,
+            capacity:        parseInt(document.getElementById('bus-capacity').value, 10),
+            driver_id:       document.getElementById('bus-driver').value ? parseInt(document.getElementById('bus-driver').value, 10) : null,
+            route_id:        document.getElementById('bus-route').value ? parseInt(document.getElementById('bus-route').value, 10) : null,
+            color:           document.getElementById('bus-color').value,
+            status:          document.getElementById('bus-status').value,
+            notes:           document.getElementById('bus-notes').value.trim() || null,
+        };
+        try {
+            if (id) await API.buses.update(id, body);
+            else    await API.buses.create(body);
+            UI.showToast('Bus saved.');
+            UI.closeModal('bus-modal');
+            loadBuses(); loadStats();
+        } catch (err) { UI.showToast(err.message); }
+    });
+
+    // Route modal logic
+    function openRouteModal(id) {
+        document.getElementById('route-form').reset();
+        document.getElementById('route-color').value = '#2563eb';
+        if (id) {
+            const r = cache.routes.find((x) => x.id === id);
+            document.getElementById('route-modal-title').textContent = 'Edit route';
+            document.getElementById('route-id').value   = r.id;
+            document.getElementById('route-code').value = r.code || '';
+            document.getElementById('route-name').value = r.name;
+            document.getElementById('route-desc').value = r.description || '';
+            document.getElementById('route-start').value = r.start_point;
+            document.getElementById('route-end').value   = r.end_point;
+            document.getElementById('route-dist').value  = r.distance_km || '';
+            document.getElementById('route-duration').value = r.duration_min || '';
+            document.getElementById('route-color').value = r.color || '#2563eb';
+            document.getElementById('route-stops').value = JSON.stringify(r.stops || [], null, 2);
+        } else {
+            document.getElementById('route-modal-title').textContent = 'Add route';
+            document.getElementById('route-id').value = '';
+            document.getElementById('route-stops').value = '[]';
+        }
+        UI.openModal('route-modal');
+    }
+
+    document.getElementById('route-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('route-id').value;
+        let stops;
+        try { stops = JSON.parse(document.getElementById('route-stops').value || '[]'); }
+        catch { return UI.showToast('Stops JSON is invalid.'); }
+
+        const body = {
+            code:        document.getElementById('route-code').value.trim() || null,
+            name:        document.getElementById('route-name').value.trim(),
+            description: document.getElementById('route-desc').value.trim() || null,
+            start_point: document.getElementById('route-start').value.trim(),
+            end_point:   document.getElementById('route-end').value.trim(),
+            distance_km: parseFloat(document.getElementById('route-dist').value) || null,
+            duration_min: parseInt(document.getElementById('route-duration').value, 10) || null,
+            color:       document.getElementById('route-color').value,
+            stops,
+        };
+        if (stops.length) {
+            const first = stops[0], last = stops[stops.length - 1];
+            body.start_lat = first.lat; body.start_lng = first.lng;
+            body.end_lat   = last.lat;  body.end_lng   = last.lng;
+        }
+        try {
+            if (id) await API.routes.update(id, body);
+            else    await API.routes.create(body);
+            UI.showToast('Route saved.');
+            UI.closeModal('route-modal');
+            loadRoutes(); loadStats();
+        } catch (err) { UI.showToast(err.message); }
+    });
+
+    // Driver modal
+    document.getElementById('add-driver-btn').addEventListener('click', () => {
+        document.getElementById('driver-form').reset();
+        document.getElementById('driver-id').value = '';
+        document.getElementById('driver-dept').value = 'Transport';
+        document.getElementById('driver-password').value = 'Driver@1234';
+        document.getElementById('driver-modal-title').textContent = 'Add driver';
+        UI.openModal('driver-modal');
+    });
+
+    document.getElementById('driver-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const body = {
+            lnct_id:    document.getElementById('driver-lnct').value.trim(),
+            name:       document.getElementById('driver-name').value.trim(),
+            email:      document.getElementById('driver-email').value.trim(),
+            phone:      document.getElementById('driver-phone').value.trim() || null,
+            department: document.getElementById('driver-dept').value.trim(),
+            password:   document.getElementById('driver-password').value,
+            role:       'driver',
+        };
+        try {
+            await API.admin.createUser(body);
+            UI.showToast('Driver created.');
+            UI.closeModal('driver-modal');
+            loadUsers();
+        } catch (err) { UI.showToast(err.message); }
+    });
+
+    document.getElementById('add-bus-btn').addEventListener('click', () => openBusModal());
+    document.getElementById('add-route-btn').addEventListener('click', () => openRouteModal());
+    document.getElementById('refresh-notices').addEventListener('click', loadNoticesAdmin);
+
+    document.getElementById('post-notice-btn').addEventListener('click', async () => {
+        const body = {
+            title:    document.getElementById('n-title').value.trim(),
+            body:     document.getElementById('n-body').value.trim(),
+            audience: document.getElementById('n-audience').value,
+            severity: document.getElementById('n-severity').value,
+        };
+        if (!body.title || !body.body) return UI.showToast('Title and message are required.');
+        try {
+            await API.notices.create(body);
+            UI.showToast('Notice posted.');
+            document.getElementById('n-title').value = '';
+            document.getElementById('n-body').value  = '';
+            loadNoticesAdmin();
+        } catch (err) { UI.showToast(err.message); }
+    });
+
+    // Load everything.
+    (async function init() {
+        await loadStats();
+        await Promise.all([loadBuses(), loadRoutes(), loadUsers(), loadNoticesAdmin()]);
+    })();
+</script>
+</body>
+</html>
