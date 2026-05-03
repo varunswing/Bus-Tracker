@@ -1,10 +1,28 @@
 // Registers the service worker and wires up the "Install app" prompt.
 (function () {
     if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/service-worker.js').catch((err) => {
+        window.addEventListener('load', async () => {
+            try {
+                const reg = await navigator.serviceWorker.register('/service-worker.js');
+
+                // Whenever a new worker takes over, reload the current page ONCE so
+                // the user immediately sees the freshest HTML/CSS/JS that the new
+                // cache is serving. This stops users from being stuck on stale
+                // assets for a second reload after a deploy.
+                let reloaded = false;
+                navigator.serviceWorker.addEventListener('controllerchange', () => {
+                    if (reloaded) return;
+                    reloaded = true;
+                    window.location.reload();
+                });
+
+                // Periodically ask the browser to check for a newer service worker
+                // (every 5 min while the tab is open) so long-lived sessions pick
+                // up deploys without requiring a tab close.
+                setInterval(() => reg.update().catch(() => {}), 5 * 60 * 1000);
+            } catch (err) {
                 console.warn('SW registration failed', err);
-            });
+            }
         });
     }
 

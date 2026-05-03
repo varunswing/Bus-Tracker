@@ -1,6 +1,9 @@
 // LNCT Bus Tracker service worker.
-// Strategy: network-first for HTML + API, cache-first for static assets.
-const CACHE = 'lnct-bus-v2';
+// Strategy: network-first for HTML + API, stale-while-revalidate for static assets.
+// IMPORTANT: bump the CACHE name on every deploy that changes CSS/JS/HTML — the
+// 'activate' handler deletes any cache whose name doesn't match, which is how
+// users get fresh assets on next page load.
+const CACHE = 'lnct-bus-v3';
 const PRECACHE = [
     '/',
     '/index.html',
@@ -12,6 +15,7 @@ const PRECACHE = [
     '/admin.html',
     '/routes.html',
     '/notices.html',
+    '/profile.html',
     '/styles/main.css',
     '/js/api.js',
     '/js/ui.js',
