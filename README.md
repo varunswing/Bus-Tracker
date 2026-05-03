@@ -66,7 +66,7 @@ Open **http://localhost:3000**.
 
 | Role    | Email                       | Password       |
 |---------|-----------------------------|----------------|
-| Admin   | `admin@lnct.ac.in`          | `Admin@1234`   |
+| Admin   | `admin@lnct.ac.in`          | `Varun&Akash`  |
 | Driver  | `rajesh.driver@lnct.ac.in`  | `Driver@1234`  |
 | Student | `aditi.sharma@lnct.ac.in`   | `Student@1234` |
 

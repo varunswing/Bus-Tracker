@@ -137,7 +137,7 @@ async function main() {
     }
 
     const ADMIN_EMAIL    = (process.env.ADMIN_EMAIL || 'admin@lnct.ac.in').toLowerCase();
-    const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Admin@1234';
+    const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Varun&Akash';
 
     console.log('[db:seed] Seeding demo data…');
 
