@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>My Profile — LNCT Bus Tracker</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="/styles/main.css">
+</head>
+<body>
+
+<div id="navbar"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/pwa.js"></script>
+<script src="/js/auth-guard.js" data-roles="student,driver,admin"></script>
+
+<main class="container" style="padding: 1.5rem 1.25rem 4rem;">
+  <div class="profile-shell">
+
+    <div class="profile-hero">
+      <div id="avatar-lg" class="profile-avatar-lg">?</div>
+      <div class="meta">
+        <h1 id="hero-name">Loading…</h1>
+        <p id="hero-email" class="text-muted">—</p>
+        <div class="chips">
+          <span id="hero-role-pill" class="chip">—</span>
+          <span id="hero-id" class="chip"><i class="fa-solid fa-id-card"></i> —</span>
+          <span id="hero-joined" class="chip"><i class="fa-solid fa-calendar"></i> —</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Personal information -->
+    <section class="profile-section">
+      <h2><i class="fa-solid fa-user"></i> Personal information</h2>
+      <div id="profile-alert" class="alert alert-success" role="alert"></div>
+
+      <form id="profile-form" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="p-name">Full name</label>
+            <input type="text" id="p-name" name="name" required placeholder="Your full name">
+          </div>
+          <div class="form-group">
+            <label for="p-phone">Phone</label>
+            <input type="tel" id="p-phone" name="phone" placeholder="9876500000" autocomplete="tel">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="p-address">Address</label>
+          <textarea id="p-address" name="address" rows="2" placeholder="House no., street, city" style="resize: vertical; font-family: inherit; padding: .7rem; border: 1px solid var(--line); border-radius: 10px; width: 100%;"></textarea>
+        </div>
+
+        <!-- Student-only: department + year (hidden for driver/admin) -->
+        <div class="form-row" id="student-fields" style="display:none;">
+          <div class="form-group">
+            <label for="p-department">Department / Class</label>
+            <select id="p-department" name="department">
+              <option value="">Select…</option>
+              <option>CSE</option><option>IT</option><option>ECE</option>
+              <option>EE</option><option>ME</option><option>CE</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="p-year">Year</label>
+            <select id="p-year" name="year">
+              <option value="">Select…</option>
+              <option value="1">1st</option>
+              <option value="2">2nd</option>
+              <option value="3">3rd</option>
+              <option value="4">4th</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Read-only fields -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Email</label>
+            <input type="text" id="p-email-ro" disabled>
+            <span class="hint">Contact admin to change your registered email.</span>
+          </div>
+          <div class="form-group">
+            <label>LNCT ID</label>
+            <input type="text" id="p-lnct-ro" disabled>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:.5rem; justify-content:flex-end; margin-top: .5rem;">
+          <button type="button" id="reset-btn" class="btn btn-ghost">
+            <i class="fa-solid fa-rotate-left"></i> Reset
+          </button>
+          <button type="submit" id="save-btn" class="btn btn-primary">
+            <i class="fa-solid fa-floppy-disk"></i> Save changes
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Change password -->
+    <section class="profile-section">
+      <h2><i class="fa-solid fa-lock"></i> Change password</h2>
+      <div id="password-alert" class="alert alert-error" role="alert"></div>
+
+      <form id="password-form" novalidate>
+        <div class="form-group">
+          <label for="p-current">Current password</label>
+          <div class="input-with-eye">
+            <input type="password" id="p-current" required autocomplete="current-password" placeholder="Your current password">
+            <button type="button" class="eye-btn" data-for="p-current" aria-label="Show password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="p-new">New password</label>
+            <div class="input-with-eye">
+              <input type="password" id="p-new" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
+              <button type="button" class="eye-btn" data-for="p-new" aria-label="Show password">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="p-new2">Confirm new password</label>
+            <div class="input-with-eye">
+              <input type="password" id="p-new2" required minlength="6" autocomplete="new-password" placeholder="Re-type new password">
+              <button type="button" class="eye-btn" data-for="p-new2" aria-label="Show password">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+            <span class="match-hint" id="pw-match-hint"></span>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:.5rem; justify-content:flex-end; margin-top: .5rem;">
+          <button type="submit" id="pw-submit-btn" class="btn btn-danger">
+            <i class="fa-solid fa-key"></i> Update password
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Sign out -->
+    <section class="profile-section" style="background: #fefce8; border-color: #fde68a;">
+      <h2 style="color: #854d0e;"><i class="fa-solid fa-door-open"></i> Session</h2>
+      <p class="text-muted" style="margin: 0 0 .75rem;">
+        Log out on this device. You can always sign back in with your credentials.
+      </p>
+      <button class="btn btn-ghost" id="logout-btn-profile">
+        <i class="fa-solid fa-right-from-bracket"></i> Log out
+      </button>
+    </section>
+  </div>
+</main>
+
+<script>
+  UI.renderNavbar(location.pathname);
+
+  const $ = (id) => document.getElementById(id);
+  const profileAlert = $('profile-alert');
+  const passwordAlert = $('password-alert');
+
+  function initials(name) {
+    if (!name) return '?';
+    const p = name.trim().split(/\s+/);
+    return (p[0][0] + (p[1]?.[0] || '')).toUpperCase();
+  }
+
+  function showAlert(el, msg, kind = 'success') {
+    el.innerHTML = `<i class="fa-solid ${kind === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i><span>${UI.escapeHtml(msg)}</span>`;
+    el.className = `alert alert-${kind === 'success' ? 'success' : 'error'} visible`;
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    setTimeout(() => el.classList.remove('visible'), 4500);
+  }
+
+  // Show/hide password toggles
+  document.querySelectorAll('.eye-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = $(btn.dataset.for);
+      const icon = btn.querySelector('i');
+      const shown = input.type === 'text';
+      input.type = shown ? 'password' : 'text';
+      icon.className = shown ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
+    });
+  });
+
+  let currentUser = null;
+
+  function paintProfile(user) {
+    currentUser = user;
+    $('avatar-lg').textContent = initials(user.name);
+    $('hero-name').textContent = user.name || 'Profile';
+    $('hero-email').textContent = user.email || '—';
+    $('hero-role-pill').innerHTML = `<span class="role-pill ${user.role}">${user.role}</span>`;
+    $('hero-id').innerHTML = `<i class="fa-solid fa-id-card"></i> ${UI.escapeHtml(user.lnct_id || 'No LNCT ID')}`;
+    $('hero-joined').innerHTML = user.created_at
+      ? `<i class="fa-solid fa-calendar"></i> Joined ${new Date(user.created_at).toLocaleDateString()}`
+      : '<i class="fa-solid fa-calendar"></i> —';
+
+    $('p-name').value    = user.name || '';
+    $('p-phone').value   = user.phone || '';
+    $('p-address').value = user.address || '';
+    $('p-email-ro').value = user.email || '';
+    $('p-lnct-ro').value  = user.lnct_id || '—';
+
+    if (user.role === 'student') {
+      $('student-fields').style.display = '';
+      $('p-department').value = user.department || '';
+      $('p-year').value       = user.year ? String(user.year) : '';
+    } else {
+      $('student-fields').style.display = 'none';
+    }
+  }
+
+  async function loadProfile() {
+    try {
+      const { user } = await API.auth.me();
+      paintProfile(user);
+      // Refresh the cached session user (name/role might have changed since login).
+      const token = API.session.getToken();
+      API.session.setSession(token, user);
+    } catch (err) {
+      console.error(err);
+      UI.showToast('Could not load profile.');
+    }
+  }
+
+  // Save profile
+  $('profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = {
+      name:    $('p-name').value.trim(),
+      phone:   $('p-phone').value.trim() || null,
+      address: $('p-address').value.trim() || null,
+    };
+    if (currentUser?.role === 'student') {
+      body.department = $('p-department').value || null;
+      body.year       = $('p-year').value ? parseInt($('p-year').value, 10) : null;
+    }
+    if (!body.name) return showAlert(profileAlert, 'Name cannot be empty.', 'error');
+
+    const btn = $('save-btn');
+    const html = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+    try {
+      const { user } = await API.auth.updateProfile(body);
+      paintProfile(user);
+      API.session.setSession(API.session.getToken(), user);
+      showAlert(profileAlert, 'Profile saved.', 'success');
+      UI.renderNavbar(location.pathname);
+    } catch (err) {
+      showAlert(profileAlert, err.message || 'Could not save profile.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = html;
+    }
+  });
+
+  // Reset button restores the last-loaded state
+  $('reset-btn').addEventListener('click', () => { if (currentUser) paintProfile(currentUser); });
+
+  // Live match indicator
+  const matchHint = $('pw-match-hint');
+  function updateMatch() {
+    const a = $('p-new').value, b = $('p-new2').value;
+    if (!b) { matchHint.className = 'match-hint'; matchHint.textContent = ''; return; }
+    if (a === b) {
+      matchHint.innerHTML = '<i class="fa-solid fa-check"></i> Passwords match';
+      matchHint.className = 'match-hint match';
+    } else {
+      matchHint.innerHTML = '<i class="fa-solid fa-xmark"></i> Passwords do not match';
+      matchHint.className = 'match-hint mismatch';
+    }
+  }
+  $('p-new').addEventListener('input', updateMatch);
+  $('p-new2').addEventListener('input', updateMatch);
+
+  // Change password
+  $('password-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cur = $('p-current').value;
+    const n1  = $('p-new').value;
+    const n2  = $('p-new2').value;
+    if (!cur || !n1 || !n2) return showAlert(passwordAlert, 'Fill all three password fields.', 'error');
+    if (n1.length < 6) return showAlert(passwordAlert, 'New password must be at least 6 characters.', 'error');
+    if (n1 !== n2) return showAlert(passwordAlert, 'New passwords do not match.', 'error');
+    if (n1 === cur) return showAlert(passwordAlert, 'New password must be different from the current one.', 'error');
+
+    const btn = $('pw-submit-btn');
+    const html = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating…';
+    try {
+      await API.auth.changePassword({ current_password: cur, new_password: n1 });
+      $('p-current').value = ''; $('p-new').value = ''; $('p-new2').value = '';
+      updateMatch();
+      showAlert(passwordAlert, 'Password updated. Next sign-in will use the new one.', 'success');
+      passwordAlert.className = 'alert alert-success visible';
+    } catch (err) {
+      showAlert(passwordAlert, err.message || 'Could not change password.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = html;
+    }
+  });
+
+  $('logout-btn-profile').addEventListener('click', () => {
+    API.session.clearSession();
+    location.href = '/';
+  });
+
+  loadProfile();
+</script>
+</body>
+</html>

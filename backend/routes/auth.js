@@ -137,7 +137,7 @@ router.get('/me', requireAuth, (req, res) => {
 
 router.patch('/me', requireAuth, async (req, res) => {
     try {
-        const allowed = ['name', 'phone', 'department', 'year', 'profile_photo'];
+        const allowed = ['name', 'phone', 'address', 'department', 'year', 'profile_photo'];
         const sets = [];
         const values = [];
         let i = 1;
@@ -152,7 +152,7 @@ router.patch('/me', requireAuth, async (req, res) => {
         const user = await db.one(
             `UPDATE users SET ${sets.join(', ')}, updated_at = NOW()
               WHERE id = $${i}
-              RETURNING id, lnct_id, name, email, role, phone, department, year, email_verified`,
+              RETURNING id, lnct_id, name, email, role, phone, address, department, year, email_verified, profile_photo`,
             values
         );
         res.json({ user });

@@ -35,7 +35,8 @@ async function attachUser(req, _res, next) {
         const claims = verifyToken(token);
         if (!claims) return next();
         const user = await db.one(
-            `SELECT id, lnct_id, name, email, role, phone, department, year, is_active, email_verified
+            `SELECT id, lnct_id, name, email, role, phone, address, department, year, profile_photo,
+                    is_active, email_verified, created_at
                FROM users WHERE id = $1`,
             [claims.sub]
         );

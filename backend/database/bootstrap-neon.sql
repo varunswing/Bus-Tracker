@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS users (
     name            TEXT NOT NULL,
     email           TEXT UNIQUE NOT NULL,
     phone           TEXT,
+    address         TEXT,
     password_hash   TEXT NOT NULL,
     role            TEXT NOT NULL CHECK(role IN ('student','driver','admin')),
     department      TEXT,
@@ -135,6 +136,7 @@ CREATE TABLE IF NOT EXISTS notices (
 DO $$
 BEGIN
     BEGIN ALTER TABLE users  ADD COLUMN IF NOT EXISTS profile_photo TEXT; EXCEPTION WHEN others THEN NULL; END;
+    BEGIN ALTER TABLE users  ADD COLUMN IF NOT EXISTS address TEXT;       EXCEPTION WHEN others THEN NULL; END;
     BEGIN ALTER TABLE buses  ADD COLUMN IF NOT EXISTS trip_direction TEXT; EXCEPTION WHEN others THEN NULL; END;
     BEGIN ALTER TABLE buses  ADD COLUMN IF NOT EXISTS color TEXT DEFAULT '#22c55e'; EXCEPTION WHEN others THEN NULL; END;
     BEGIN ALTER TABLE routes ADD COLUMN IF NOT EXISTS color TEXT DEFAULT '#2563eb'; EXCEPTION WHEN others THEN NULL; END;

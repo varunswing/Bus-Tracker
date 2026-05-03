@@ -31,6 +31,16 @@
         <a href="/map.html" class="btn btn-primary"><i class="fa-solid fa-map-location-dot"></i> Open live map</a>
     </div>
 
+    <!-- Your Bus hero (student-first) -->
+    <section id="your-bus" class="your-bus-hero empty">
+        <h2><i class="fa-solid fa-heart"></i> Your bus</h2>
+        <p style="margin:0; opacity:.85;">You don't follow any bus or route yet. Follow your morning route to see it pinned here with a live ETA.</p>
+        <div class="actions">
+            <a href="#" class="btn-onhero" id="follow-cta"><i class="fa-solid fa-plus"></i> Follow a route</a>
+            <a href="/map.html" class="btn-onhero"><i class="fa-solid fa-map-location-dot"></i> Browse all buses</a>
+        </div>
+    </section>
+
     <div class="grid grid-3 mt-2" id="summary-cards">
         <div class="card stat-card">
             <div class="stat-icon" style="background: linear-gradient(135deg, #2563eb, #0ea5e9);"><i class="fa-solid fa-bus"></i></div>
@@ -136,11 +146,11 @@
             allBuses  = buses;
             allRoutes = routes;
 
-            // Summary
             document.getElementById('stat-total').textContent   = buses.length;
             document.getElementById('stat-ontrip').textContent  = buses.filter((b) => b.status === 'on_trip').length;
             document.getElementById('stat-routes').textContent  = routes.length;
 
+            renderYourBus(subscriptions, buses, routes);
             renderFollowed(subscriptions, buses);
             renderNotices(notices);
             renderLiveTable(buses);
@@ -154,6 +164,60 @@
             console.error(err);
             UI.showToast('Could not load dashboard data.');
         }
+    }
+
+    // Pick the first subscription and render a big "your bus" hero with live status/ETA.
+    function renderYourBus(subscriptions, buses, routes) {
+        const hero = document.getElementById('your-bus');
+        if (!subscriptions.length) {
+            hero.className = 'your-bus-hero empty';
+            hero.innerHTML = `
+                <h2><i class="fa-solid fa-heart"></i> Your bus</h2>
+                <p style="margin:0; opacity:.85;">You don't follow any bus or route yet. Follow your morning route to see it pinned here with a live ETA.</p>
+                <div class="actions">
+                    <a href="#" class="btn-onhero" id="follow-cta"><i class="fa-solid fa-plus"></i> Follow a route</a>
+                    <a href="/map.html" class="btn-onhero"><i class="fa-solid fa-map-location-dot"></i> Browse all buses</a>
+                </div>`;
+            document.getElementById('follow-cta')?.addEventListener('click', (e) => {
+                e.preventDefault(); UI.openModal('follow-modal');
+            });
+            return;
+        }
+
+        const sub = subscriptions[0];
+        const route = routes.find((r) => r.id === sub.route_id);
+        const onRoute = buses.filter((b) => sub.route_id && b.route_id === sub.route_id);
+        const specific = sub.bus_id ? buses.find((b) => b.id === sub.bus_id || b.bus_id === sub.bus_id) : null;
+        const bus = specific || onRoute.find((b) => b.status === 'on_trip') || onRoute[0] || null;
+
+        const statusText = bus
+            ? (bus.status === 'on_trip'
+                ? `On trip now${bus.speed_kmh != null ? ' · ' + Math.round(bus.speed_kmh) + ' km/h' : ''}`
+                : `Status: ${(bus.status || 'idle').replace('_',' ')}`)
+            : 'No bus currently on this route';
+        const etaText = bus?.status === 'on_trip' && bus.recorded_at
+            ? `Last ping ${UI.timeAgo(bus.recorded_at)}`
+            : bus ? 'Waiting for driver to start' : 'Check back before your next pickup';
+
+        hero.className = 'your-bus-hero';
+        hero.innerHTML = `
+            <h2><i class="fa-solid fa-heart"></i> Your bus</h2>
+            <div class="bus-main">
+                <div>
+                    <div class="big">${UI.escapeHtml(bus?.number || (sub.route_code || 'Following') )}</div>
+                    <div class="route-line">${UI.escapeHtml(route?.name || sub.route_name || 'Route')}</div>
+                </div>
+                <span class="eta-pill"><i class="fa-solid fa-clock"></i> ${etaText}</span>
+            </div>
+            <div style="opacity:.9; font-size:.95rem;">${statusText}${bus?.driver_name ? ' · Driver: ' + UI.escapeHtml(bus.driver_name) : ''}</div>
+            <div class="actions">
+                <a href="/map.html" class="btn-onhero primary"><i class="fa-solid fa-map-location-dot"></i> Track on map</a>
+                <a href="#" class="btn-onhero" id="follow-more-cta"><i class="fa-solid fa-plus"></i> Follow another</a>
+            </div>
+        `;
+        document.getElementById('follow-more-cta')?.addEventListener('click', (e) => {
+            e.preventDefault(); UI.openModal('follow-modal');
+        });
     }
 
     function renderFollowed(subscriptions, buses) {

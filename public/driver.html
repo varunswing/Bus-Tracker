@@ -31,13 +31,13 @@
 <script src="/js/pwa.js"></script>
 <script src="/js/auth-guard.js" data-roles="driver,admin"></script>
 
-<main class="container" style="padding: 1.5rem 1.25rem 4rem;">
+<main class="container" style="padding: 1.5rem 1.25rem 4rem; max-width: 900px;">
     <div class="justify-between mb-2">
         <div>
-            <h1 style="margin:0;">Driver Dashboard</h1>
-            <p class="text-muted" id="driver-subtitle">Manage your trips and broadcast your bus location.</p>
+            <h1 style="margin:0;" id="driver-greeting">My Bus</h1>
+            <p class="text-muted" id="driver-subtitle">Start a trip to begin broadcasting your GPS to students.</p>
         </div>
-        <a href="/map.html" class="btn btn-outline"><i class="fa-solid fa-map-location-dot"></i> Open public map</a>
+        <a href="/map.html" class="btn btn-outline btn-sm"><i class="fa-solid fa-map-location-dot"></i> Public map</a>
     </div>
 
     <div id="no-bus-alert" class="alert alert-warning" style="display:none;">
@@ -45,59 +45,77 @@
         <span>No bus is assigned to you yet. Please ask the transport office admin to assign one. Until then, you cannot broadcast location.</span>
     </div>
 
+    <!-- BIG-BUTTON SINGLE-TASK HERO -->
+    <section class="driver-hero">
+        <div class="title-row">
+            <div>
+                <div class="bus-label">Driving</div>
+                <div class="bus-number" id="hero-bus-number">—</div>
+                <div class="bus-route-chip" id="hero-bus-route">
+                    <i class="fa-solid fa-route"></i>
+                    <span>No route assigned</span>
+                </div>
+            </div>
+            <div class="status-group">
+                <span id="broadcast-indicator" class="chip"><i class="fa-solid fa-satellite-dish"></i> Off air</span>
+                <span id="trip-status" class="status-pill status-idle"><span class="dot"></span>idle</span>
+            </div>
+        </div>
+
+        <button id="start-trip-btn" class="big-action-btn start" disabled>
+            <i class="fa-solid fa-play"></i>
+            <span>Start Trip &amp; Broadcast</span>
+        </button>
+
+        <div class="driver-sub-actions" id="trip-sub-actions" style="display:none;">
+            <button id="pause-btn" class="btn btn-warning"><i class="fa-solid fa-pause"></i> Pause broadcast</button>
+            <button id="end-trip-btn" class="btn btn-danger"><i class="fa-solid fa-stop"></i> End trip</button>
+        </div>
+
+        <div class="driver-live-stats">
+            <div class="driver-stat">
+                <div class="v" id="last-speed">—</div>
+                <div class="l">Current speed</div>
+            </div>
+            <div class="driver-stat">
+                <div class="v" id="ping-count">0</div>
+                <div class="l">GPS pings sent</div>
+            </div>
+            <div class="driver-stat">
+                <div class="v coord-mono" id="last-coord" style="font-size:.95rem;">—</div>
+                <div class="l">Last coordinate</div>
+            </div>
+            <div class="driver-stat">
+                <div class="v" id="trip-start" style="font-size:.95rem;">—</div>
+                <div class="l">Trip started</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Map + bus details in a compact details-below row -->
     <div class="grid grid-2">
         <div class="card">
             <div class="card-header">
-                <h2>My Bus</h2>
-                <span id="trip-status" class="status-pill status-idle"><span class="dot"></span>idle</span>
+                <h2>Bus details</h2>
+                <a href="/profile.html" class="text-small">Profile →</a>
             </div>
             <div id="my-bus-details">
                 <div class="text-muted"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</div>
             </div>
         </div>
 
-        <div class="card broadcast-card">
-            <div>
-                <div class="justify-between">
-                    <h2 style="margin:0;">Live Broadcast</h2>
-                    <span id="broadcast-indicator" class="chip"><i class="fa-solid fa-satellite-dish"></i> Off</span>
-                </div>
-                <p class="text-muted text-small" style="margin:.5rem 0 0;">
-                    When on, your phone's GPS is pushed to every student's map in real time.
-                    Keep this tab open and your screen on while driving.
-                </p>
+        <div class="card">
+            <div class="card-header">
+                <h2>Your position</h2>
+                <span class="text-muted text-small">Live GPS</span>
             </div>
-            <div style="display:flex; gap:.5rem; flex-wrap: wrap;">
-                <button id="start-trip-btn" class="btn btn-success toggle-big" disabled>
-                    <i class="fa-solid fa-play"></i> Start Trip &amp; Broadcast
-                </button>
-                <button id="pause-btn" class="btn btn-warning" disabled>
-                    <i class="fa-solid fa-pause"></i> Pause
-                </button>
-                <button id="end-trip-btn" class="btn btn-danger" disabled>
-                    <i class="fa-solid fa-stop"></i> End Trip
-                </button>
-            </div>
-            <dl class="kv">
-                <dt>Pings sent</dt>              <dd id="ping-count">0</dd>
-                <dt>Last coordinate</dt>         <dd class="coord-mono" id="last-coord">—</dd>
-                <dt>Speed</dt>                   <dd id="last-speed">—</dd>
-                <dt>Trip started</dt>            <dd id="trip-start">—</dd>
-            </dl>
+            <div id="driver-map"></div>
         </div>
     </div>
 
     <div class="card mt-3">
         <div class="card-header">
-            <h2>Your Position</h2>
-            <span class="text-muted text-small">Latest GPS fix from this device</span>
-        </div>
-        <div id="driver-map"></div>
-    </div>
-
-    <div class="card mt-3">
-        <div class="card-header">
-            <h2>Trip History</h2>
+            <h2>Recent trips</h2>
             <button class="btn btn-ghost btn-sm" id="refresh-history"><i class="fa-solid fa-rotate"></i> Refresh</button>
         </div>
         <div class="table-scroll">
@@ -147,6 +165,11 @@
         map.flyTo([lat, lng], Math.max(map.getZoom(), 14), { duration: .4 });
     }
 
+    function setTripStatus(status) {
+        const el = document.getElementById('trip-status');
+        if (el) el.outerHTML = `<span id="trip-status" class="status-pill status-${status}"><span class="dot"></span>${status.replace('_',' ')}</span>`;
+    }
+
     async function loadAssignment() {
         try {
             const { bus } = await API.buses.myAssigned();
@@ -159,7 +182,12 @@
                 return;
             }
 
-            document.getElementById('driver-subtitle').textContent = `Signed in as ${API.session.getUser().name} · Assigned to ${bus.number}`;
+            document.getElementById('driver-greeting').textContent = `Hi ${API.session.getUser().name.split(' ')[0]}`;
+            document.getElementById('driver-subtitle').textContent = `Assigned to bus ${bus.number}. Tap "Start Trip" when you leave the depot.`;
+            document.getElementById('hero-bus-number').textContent = bus.number;
+            document.getElementById('hero-bus-route').innerHTML = bus.route
+                ? `<i class="fa-solid fa-route"></i> <span>${UI.escapeHtml(bus.route.code + ' — ' + bus.route.name)}</span>`
+                : `<i class="fa-solid fa-route"></i> <span>No route assigned</span>`;
 
             details.innerHTML = `
                 <dl class="kv">
@@ -171,8 +199,7 @@
                     <dt>Current status</dt>  <dd>${UI.statusPill(bus.status || 'idle')}</dd>
                 </dl>
             `;
-            document.getElementById('trip-status').outerHTML = `
-                <span id="trip-status" class="status-pill status-${bus.status || 'idle'}"><span class="dot"></span>${(bus.status||'idle').replace('_',' ')}</span>`;
+            setTripStatus(bus.status || 'idle');
 
             // If bus is already on_trip (e.g. browser reload), pick up an active trip if any.
             const { trips } = await API.trips.active();
@@ -222,7 +249,7 @@
             document.getElementById('trip-start').textContent = new Date(trip.started_at + 'Z').toLocaleString();
             startBroadcast();
             UI.showToast('Trip started. Broadcasting location…');
-            document.getElementById('trip-status').outerHTML = UI.statusPill('on_trip').replace('status-pill', 'status-pill" id="trip-status');
+            setTripStatus('on_trip');
             loadHistory();
         } catch (err) {
             UI.showToast(err.message);
@@ -284,19 +311,27 @@
             { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
         );
 
-        document.getElementById('start-trip-btn').disabled = true;
+        const bigBtn = document.getElementById('start-trip-btn');
+        bigBtn.style.display = 'none';
+        document.getElementById('trip-sub-actions').style.display = '';
         document.getElementById('pause-btn').disabled = false;
         document.getElementById('end-trip-btn').disabled = false;
-        document.getElementById('broadcast-indicator').innerHTML = '<span class="broadcast-dot"></span> Broadcasting';
+        document.getElementById('broadcast-indicator').innerHTML = '<span class="broadcast-dot"></span> On air';
         if (!resumed) UI.showToast('Broadcasting location to all students.');
     }
 
     function stopBroadcast() {
         if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
-        document.getElementById('start-trip-btn').disabled = false;
+        const bigBtn = document.getElementById('start-trip-btn');
+        bigBtn.style.display = '';
+        bigBtn.disabled = false;
+        bigBtn.className = 'big-action-btn start';
+        bigBtn.innerHTML = '<i class="fa-solid fa-play"></i><span>Start Trip &amp; Broadcast</span>';
+        document.getElementById('trip-sub-actions').style.display = 'none';
         document.getElementById('pause-btn').disabled = true;
         document.getElementById('end-trip-btn').disabled = true;
-        document.getElementById('broadcast-indicator').innerHTML = '<i class="fa-solid fa-satellite-dish"></i> Off';
+        document.getElementById('broadcast-indicator').innerHTML = '<i class="fa-solid fa-satellite-dish"></i> Off air';
+        setTripStatus('idle');
     }
 
     document.getElementById('start-trip-btn').addEventListener('click', startTrip);

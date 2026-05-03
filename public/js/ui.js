@@ -8,6 +8,28 @@
         return (parts[0][0] + (parts[1]?.[0] || '')).toUpperCase();
     }
 
+    // Role-aware nav definition — keep per-role sets deliberately small so every
+    // role sees only the pages that make sense for them.
+    const ROLE_NAV = {
+        student: [
+            { href: '/dashboard.html', label: 'My Dashboard', icon: 'fa-gauge' },
+            { href: '/map.html',       label: 'Live Map',     icon: 'fa-map-location-dot' },
+            { href: '/routes.html',    label: 'Routes',       icon: 'fa-route' },
+            { href: '/notices.html',   label: 'Notices',      icon: 'fa-bullhorn' },
+        ],
+        driver: [
+            { href: '/driver.html',    label: 'My Bus',       icon: 'fa-user-tie' },
+            { href: '/map.html',       label: 'Live Map',     icon: 'fa-map-location-dot' },
+            { href: '/notices.html',   label: 'Notices',      icon: 'fa-bullhorn' },
+        ],
+        admin: [
+            { href: '/admin.html',     label: 'Admin',        icon: 'fa-shield-halved' },
+            { href: '/map.html',       label: 'Live Map',     icon: 'fa-map-location-dot' },
+            { href: '/routes.html',    label: 'Routes',       icon: 'fa-route' },
+            { href: '/notices.html',   label: 'Notices',      icon: 'fa-bullhorn' },
+        ],
+    };
+
     function renderNavbar(activePath = '') {
         const el = document.getElementById('navbar');
         if (!el) return;
@@ -15,18 +37,10 @@
         const token = window.API.session.getToken();
         const isAuthed = !!(user && token);
 
-        const links = [];
-        if (isAuthed) {
-            links.push({ href: '/map.html', label: 'Live Map', icon: 'fa-map-location-dot' });
-            if (user.role === 'student') links.push({ href: '/dashboard.html', label: 'Dashboard', icon: 'fa-gauge' });
-            if (user.role === 'driver')  links.push({ href: '/driver.html',    label: 'Driver',    icon: 'fa-steering-wheel' });
-            if (user.role === 'admin')   links.push({ href: '/admin.html',     label: 'Admin',     icon: 'fa-shield-halved' });
-            links.push({ href: '/routes.html', label: 'Routes',  icon: 'fa-route' });
-            links.push({ href: '/notices.html', label: 'Notices', icon: 'fa-bullhorn' });
-        }
+        const links = isAuthed ? (ROLE_NAV[user.role] || []) : [];
 
         el.innerHTML = `
-            <nav class="navbar">
+            <nav class="navbar${isAuthed ? ` navbar-${user.role}` : ''}">
               <div class="nav-inner">
                 <a href="/" class="brand" style="text-decoration:none">
                   <span class="brand-logo"><i class="fa-solid fa-bus"></i></span>
@@ -43,16 +57,16 @@
                     </a>
                   `).join('')}
                   ${isAuthed ? `
-                    <div class="nav-user" title="${escapeHtml(user.email || '')}">
+                    <a href="/profile.html" class="nav-user ${activePath === '/profile.html' ? 'active' : ''}" title="View profile">
                       <span class="nav-avatar">${initials(user.name)}</span>
                       <span class="hide-on-mobile">
                         <strong>${escapeHtml(user.name || '')}</strong>
                         <span class="role-pill ${user.role}">${user.role}</span>
                       </span>
-                      <a href="#" id="logout-link" title="Log out" style="color: var(--ink-3); padding: .25rem .45rem;">
-                        <i class="fa-solid fa-right-from-bracket"></i>
-                      </a>
-                    </div>
+                    </a>
+                    <a href="#" id="logout-link" class="btn btn-ghost btn-sm" title="Log out">
+                      <i class="fa-solid fa-right-from-bracket"></i><span class="hide-on-mobile"> Log out</span>
+                    </a>
                   ` : `
                     <a href="/login.html" class="btn btn-ghost btn-sm"><i class="fa-solid fa-right-to-bracket"></i> Sign in</a>
                     <a href="/signup.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Sign up</a>
