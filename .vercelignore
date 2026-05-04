@@ -2,6 +2,7 @@
 .gitignore
 .gitattributes
 cursor_health_tracking_application_enha.md
+learning-guide/
 node_modules
 coverage
 .vscode

@@ -34,6 +34,25 @@ Real-time campus bus tracking for **LNCT Bhopal**. Role-based web + PWA — sign
 
 ---
 
+## Documentation / Learning Guide
+
+Want to understand every moving piece of this project? There's a 13-file, ~4200-line technical walkthrough in [`learning-guide/`](./learning-guide/README.md) covering:
+
+- Project overview, architecture diagrams, and tech-stack trade-offs
+- Database design (schema, ER, JSONB, migrations, indexes)
+- Authentication & the 7 layers of security
+- Backend deep-dive (Express, app-factory pattern, transactions)
+- Frontend deep-dive (vanilla JS, PWA, service worker)
+- Real-time tracking (Socket.IO + HTTP polling dual-transport)
+- Vercel + Neon deployment mechanics
+- Seven real bugs we solved (and how)
+- Interview prep (Q&A format for 20 common questions)
+- A–Z glossary
+
+Start at [`learning-guide/README.md`](./learning-guide/README.md).
+
+---
+
 ## Quick start (local dev, 5 min)
 
 You need a Postgres database. The easiest is **Neon's free tier** (the same DB you'll use in production):
